@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "scanned_at": "2026-06-18T20:46:20+00:00",
+  "strategy_id": "refresh_ea",
+  "ea_path": "C:\\Users\\chall\\AppData\\Local\\Temp\\pytest-of-chall\\pytest-72\\test_refresh_params_from_mq5_p0\\refresh_ea.ex5",
+  "ea_name": "refresh_ea.ex5",
+  "ea_hash": "2d711642b726b044",
+  "mq5_path": "C:\\Users\\chall\\AppData\\Local\\Temp\\pytest-of-chall\\pytest-72\\test_refresh_params_from_mq5_p0\\refresh_ea.mq5",
+  "set_path": null,
+  "set_hash": null,
+  "param_source": "mq5",
+  "param_count": 1,
+  "parse_warning": null,
+  "confidence": "ok",
+  "diagnostics": [],
+  "mq5_analysis": {
+    "mq5_path": "C:\\Users\\chall\\AppData\\Local\\Temp\\pytest-of-chall\\pytest-72\\test_refresh_params_from_mq5_p0\\refresh_ea.mq5",
+    "mq5_hash": "3c5746268627a1b1",
+    "parser_mode": "tokenizer+regex",
+    "includes_resolved": [],
+    "includes_missing": [],
+    "inputs_meta": [
+      {
+        "name": "P",
+        "type_mql5": "Mode",
+        "type_ui": "enum",
+        "default_raw": "ALPHA",
+        "input_group": null,
+        "line": 3,
+        "source_file": "C:\\Users\\chall\\AppData\\Local\\Temp\\pytest-of-chall\\pytest-72\\test_refresh_params_from_mq5_p0\\refresh_ea.mq5",
+        "is_sinput": false,
+        "unsupported_type": false
+      }
+    ],
+    "enums": {
+      "Mode": [
+        {
+          "value": "ALPHA",
+          "label": "ALPHA"
+        },
+        {
+          "value": "BETA",
+          "label": "BETA"
+        }
+      ]
+    },
+    "enum_count": 2,
+    "parameters": [
+      {
+        "name": "P",
+        "type": "enum",
+        "value": "ALPHA",
+        "start": null,
+        "step": null,
+        "stop": null,
+        "optimize": false,
+        "source_type": "enum",
+        "options": [
+          {
+            "value": "ALPHA",
+            "label": "ALPHA"
+          },
+          {
+            "value": "BETA",
+            "label": "BETA"
+          }
+        ]
+      }
+    ],
+    "param_count": 1,
+    "diagnostics": [],
+    "confidence": "ok"
+  },
+  "parameters": [
+    {
+      "name": "P",
+      "type": "enum",
+      "value": "BETA",
+      "start": null,
+      "step": null,
+      "stop": null,
+      "optimize": false,
+      "source_type": "enum",
+      "options": [
+        {
+          "value": "ALPHA",
+          "label": "ALPHA"
+        },
+        {
+          "value": "BETA",
+          "label": "BETA"
+        }
+      ]
+    }
+  ]
+}

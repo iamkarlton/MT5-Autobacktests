@@ -1,0 +1,25 @@
+strategy:
+  id: basicharmonicpatternea
+  ea_name: BasicHarmonicPatternEA.ex5
+  ea_path: C:\Users\chall\Claude Code\MT5 autobacktests\mt5_instances\mt5_01\MQL5\Experts\BasicHarmonicPatternEA.ex5
+  source: imported
+  description: Imported from C:\Users\chall\Claude Code\MT5 autobacktests\mt5_instances\mt5_01\MQL5\Experts\BasicHarmonicPatternEA.ex5
+  import_folder: C:\Users\chall\Claude Code\MT5 autobacktests\mt5_instances\mt5_01\MQL5\Experts
+universe:
+  symbols:
+  - EURUSD
+  timeframes:
+  - H1
+  date_range:
+    start: '2024-01-01'
+    end: '2025-01-01'
+tester:
+  model: 1
+  optimization_mode: 2
+  forward_mode: 0
+  spread: 0
+  deposit: 10000
+  currency: USD
+  leverage: 100
+  execution_delay: 0
+parameters: []

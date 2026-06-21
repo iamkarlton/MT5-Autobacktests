@@ -1,0 +1,29 @@
+# Multi-metric composite scoring.
+# The composite score is a normalized weighted sum of the listed metrics.
+# Negative weights mean "lower is better" (e.g. drawdown).
+
+# Normalization mode applied per metric across the candidate population.
+# Supported values (planned): "zscore", "minmax", "rank".
+normalization: zscore
+
+weights:
+  profit_factor: 1.0
+  sharpe_ratio: 1.0
+  sortino_ratio: 0.5
+  expectancy: 1.0
+  recovery_factor: 0.5
+  trades_count: 0.25
+  max_drawdown_pct: -1.0      # negative: lower drawdown is better
+  avg_trade_duration: 0.0     # disabled (kept for explicit transparency)
+
+# Fraction of the optimization population promoted to WFA.
+top_percent_for_wfa: 10.0
+
+# Tie-break rule when two candidates share the same composite score.
+tie_breaker: profit_factor
+
+# Weights for final candidate pick (OHLC + tick + WFA composite).
+composite_pick:
+  wfa_score: 0.5
+  tick_score: 0.3
+  ohlc_score: 0.2

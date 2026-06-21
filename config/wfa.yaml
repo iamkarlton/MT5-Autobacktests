@@ -1,0 +1,21 @@
+# Walk-Forward Analysis configuration.
+# Windows are calendar-day based and slide forward by `step_days`.
+#
+# wfa_mode:
+#   fixed_params  — test tick-selected params as-is on each OOS window (default, robust)
+#   reoptimize    — re-run genetic optimization on each train window (research only)
+
+enabled: true
+wfa_mode: fixed_params
+window:
+  in_sample_days: 30
+  out_of_sample_days: 30
+  step_days: 30
+max_windows: 24
+train_model: 1_min_ohlc
+acceptance:
+  min_oos_trades: 15
+  min_oos_profit_factor: 1.0
+  oos_to_is_expectancy_min_ratio: 0.5
+  min_pass_rate: 0.5
+selection_metric: score

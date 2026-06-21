@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "scanned_at": "2026-06-18T20:46:15+00:00",
+  "strategy_id": "api_enum_ea",
+  "ea_path": "C:\\Users\\chall\\AppData\\Local\\Temp\\pytest-of-chall\\pytest-72\\test_refresh_mq5_endpoint0\\api_enum_ea.ex5",
+  "ea_name": "api_enum_ea.ex5",
+  "ea_hash": "6b86b273ff34fce1",
+  "mq5_path": "C:\\Users\\chall\\AppData\\Local\\Temp\\pytest-of-chall\\pytest-72\\test_refresh_mq5_endpoint0\\api_enum_ea.mq5",
+  "set_path": null,
+  "set_hash": null,
+  "param_source": "mq5",
+  "param_count": 1,
+  "parse_warning": null,
+  "confidence": "ok",
+  "diagnostics": [],
+  "mq5_analysis": {
+    "mq5_path": "C:\\Users\\chall\\AppData\\Local\\Temp\\pytest-of-chall\\pytest-72\\test_refresh_mq5_endpoint0\\api_enum_ea.mq5",
+    "mq5_hash": "61e96ff091dc83e6",
+    "parser_mode": "tokenizer+regex",
+    "includes_resolved": [],
+    "includes_missing": [],
+    "inputs_meta": [
+      {
+        "name": "X",
+        "type_mql5": "E",
+        "type_ui": "enum",
+        "default_raw": "A",
+        "input_group": null,
+        "line": 2,
+        "source_file": "C:\\Users\\chall\\AppData\\Local\\Temp\\pytest-of-chall\\pytest-72\\test_refresh_mq5_endpoint0\\api_enum_ea.mq5",
+        "is_sinput": false,
+        "unsupported_type": false
+      }
+    ],
+    "enums": {
+      "E": [
+        {
+          "value": "A",
+          "label": "A"
+        },
+        {
+          "value": "B",
+          "label": "B"
+        }
+      ]
+    },
+    "enum_count": 2,
+    "parameters": [
+      {
+        "name": "X",
+        "type": "enum",
+        "value": "A",
+        "start": null,
+        "step": null,
+        "stop": null,
+        "optimize": false,
+        "source_type": "enum",
+        "options": [
+          {
+            "value": "A",
+            "label": "A"
+          },
+          {
+            "value": "B",
+            "label": "B"
+          }
+        ]
+      }
+    ],
+    "param_count": 1,
+    "diagnostics": [],
+    "confidence": "ok"
+  },
+  "parameters": [
+    {
+      "name": "X",
+      "type": "enum",
+      "value": "A",
+      "start": null,
+      "step": null,
+      "stop": null,
+      "optimize": false,
+      "source_type": "enum",
+      "options": [
+        {
+          "value": "A",
+          "label": "A"
+        },
+        {
+          "value": "B",
+          "label": "B"
+        }
+      ]
+    }
+  ]
+}

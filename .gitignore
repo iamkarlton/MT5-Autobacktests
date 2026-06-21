@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Runtime
+test_runs/
+logs/
+database/
+user_prefs.json
+debug-*.log
+exports_excel/
+exports_pptx/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Cursor
+.cursor/
+
+# MT5 portable installs (copy manually — see mt5_instances/README.md)
+mt5_instances/*/*
+
+# Secrets
+.env
+config/*.local.yaml
+
+# IDE
+.vscode/
+.idea/
+Thumbs.db

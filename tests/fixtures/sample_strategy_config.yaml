@@ -1,0 +1,47 @@
+# Sample strategy config used by integration tests.
+# Mirrors strategies/example_strategy/config.yaml but is bundled with the
+# tests so the integration suite has no dependency on the project layout.
+
+strategy:
+  id: integration_strategy
+  ea_name: IntegrationEA
+  description: Integration-test strategy. Not a real EA.
+
+universe:
+  symbols:
+    - EURUSD
+  timeframes:
+    - H1
+  date_range:
+    start: 2020-01-01
+    end:   2021-01-01
+
+tester:
+  model: 1
+  optimization_mode: 2
+  spread: 0
+  deposit: 10000
+  currency: USD
+  leverage: 100
+
+parameters:
+  - name: TakeProfit
+    type: int
+    value: 100
+    start: 50
+    step:  10
+    stop:  300
+    optimize: true
+
+  - name: StopLoss
+    type: int
+    value: 50
+    start: 20
+    step:  10
+    stop:  200
+    optimize: true
+
+  - name: UseTrailing
+    type: bool
+    value: true
+    optimize: false

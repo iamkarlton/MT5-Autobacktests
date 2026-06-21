@@ -1,0 +1,27 @@
+# Hard filters applied BEFORE scoring.
+# A candidate failing any of these is dropped from the pipeline entirely.
+# Set a key to `null` to disable a specific filter.
+#
+# Research / debug profile: relaxed vs strict production defaults.
+# Tighten again once you validate an EA on a symbol/timeframe.
+
+trades:
+  min_total: 20
+  min_per_year: 10
+  max_per_year: 5000
+  min_winning: 5
+
+risk:
+  max_drawdown_pct: 40.0
+  max_consecutive_losses: 20
+  max_relative_drawdown_pct: 45.0
+
+returns:
+  min_profit_factor: 1.05
+  min_sharpe_ratio: null
+  min_expectancy: 0.0
+  min_net_profit: 0.0
+
+stability:
+  max_single_trade_profit_share: null
+  min_active_months_ratio: null

@@ -1,0 +1,6 @@
+"""CLI entry: python -m autobacktests run <folder>"""
+
+from autobacktests.orchestrator import main
+
+if __name__ == "__main__":
+    raise SystemExit(main())

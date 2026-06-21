@@ -1,0 +1,547 @@
+# Strategy: 3_proscalper_v5
+# Last edited via the dashboard Settings page.
+
+strategy:
+  id: 3_proscalper_v5
+  ea_name: 3-ProScalper_v5.ex5
+  ea_path: C:\Users\chall\Claude Code\MT5 autobacktests\mt5_instances\mt5_01\MQL5\Experts\3-ProScalper_v5.ex5
+  source: imported
+  description: Imported from C:\Users\chall\Claude Code\MT5 autobacktests\mt5_instances\mt5_01\MQL5\Experts\3-ProScalper_v5.ex5
+  import_folder: C:\Users\chall\Claude Code\MT5 autobacktests\mt5_instances\mt5_01\MQL5\Experts
+universe:
+  symbols:
+  - EURUSD
+  timeframes:
+  - H1
+  date_range:
+    start: '2024-01-01'
+    end: '2025-01-01'
+tester:
+  model: 1
+  optimization_mode: 2
+  forward_mode: 0
+  spread: 0
+  deposit: 10000
+  currency: USD
+  leverage: 100
+  execution_delay: 0
+parameters:
+- name: Macro_Mode_Actif
+  type: enum
+  value: MACRO_DXY_INVERSE
+  optimize: false
+  source_type: enum
+  options:
+  - value: MACRO_DXY_INVERSE
+    label: MACRO_DXY_INVERSE
+  - value: MACRO_DXY_DIRECT_VIX
+    label: MACRO_DXY_DIRECT_VIX
+  - value: MACRO_DXY_DIVERGENCE_UJ
+    label: MACRO_DXY_DIVERGENCE_UJ
+  - value: MACRO_DXY_VIX_DOUBLE_INV
+    label: MACRO_DXY_VIX_DOUBLE_INV
+  - value: MACRO_VIX_INVERSE
+    label: MACRO_VIX_INVERSE
+  - value: MACRO_DXY_INV_SP500_DIR
+    label: MACRO_DXY_INV_SP500_DIR
+  - value: MACRO_DISABLED
+    label: MACRO_DISABLED
+- name: DXY_Symbole
+  type: string
+  value: DXY
+  optimize: false
+  source_type: text
+- name: VIX_Symbole
+  type: string
+  value: VIX
+  optimize: false
+  source_type: text
+- name: USDJPY_Symbole
+  type: string
+  value: USDJPY
+  optimize: false
+  source_type: text
+- name: SP500_Symbole
+  type: string
+  value: SP500
+  optimize: false
+  source_type: text
+- name: VIX_Seuil_Panic
+  type: float
+  value: 20.0
+  optimize: false
+  source_type: numeric
+  start: 10.0
+  step: 1.0
+  stop: 30.0
+- name: TF_Trading
+  type: enum
+  value: PERIOD_M15
+  optimize: false
+  source_type: enum
+  options:
+  - value: PERIOD_M1
+    label: PERIOD_M1
+  - value: PERIOD_M2
+    label: PERIOD_M2
+  - value: PERIOD_M3
+    label: PERIOD_M3
+  - value: PERIOD_M4
+    label: PERIOD_M4
+  - value: PERIOD_M5
+    label: PERIOD_M5
+  - value: PERIOD_M6
+    label: PERIOD_M6
+  - value: PERIOD_M10
+    label: PERIOD_M10
+  - value: PERIOD_M12
+    label: PERIOD_M12
+  - value: PERIOD_M15
+    label: PERIOD_M15
+  - value: PERIOD_M20
+    label: PERIOD_M20
+  - value: PERIOD_M30
+    label: PERIOD_M30
+  - value: PERIOD_H1
+    label: PERIOD_H1
+  - value: PERIOD_H2
+    label: PERIOD_H2
+  - value: PERIOD_H3
+    label: PERIOD_H3
+  - value: PERIOD_H4
+    label: PERIOD_H4
+  - value: PERIOD_H6
+    label: PERIOD_H6
+  - value: PERIOD_H8
+    label: PERIOD_H8
+  - value: PERIOD_H12
+    label: PERIOD_H12
+  - value: PERIOD_D1
+    label: PERIOD_D1
+  - value: PERIOD_W1
+    label: PERIOD_W1
+  - value: PERIOD_MN1
+    label: PERIOD_MN1
+- name: VWAP_Mode
+  type: enum
+  value: VWAP_MODE_DAILY
+  optimize: false
+  source_type: enum
+  options:
+  - value: VWAP_MODE_DAILY
+    label: VWAP_MODE_DAILY
+  - value: VWAP_MODE_LONDON
+    label: VWAP_MODE_LONDON
+- name: BB_Periode
+  type: int
+  value: 20
+  optimize: false
+  source_type: numeric
+  start: 0
+  step: 2
+  stop: 40
+- name: BB_Deviation
+  type: float
+  value: 2.0
+  optimize: false
+  source_type: numeric
+  start: 1.0
+  step: 0.1
+  stop: 3.0
+- name: CVD_Periode
+  type: int
+  value: 20
+  optimize: false
+  source_type: numeric
+  start: 0
+  step: 2
+  stop: 40
+- name: RVOL_Lookback
+  type: int
+  value: 20
+  optimize: false
+  source_type: numeric
+  start: 0
+  step: 2
+  stop: 40
+- name: RVOL_Seuil
+  type: float
+  value: 1.3
+  optimize: false
+  source_type: numeric
+  start: 0.65
+  step: 0.065
+  stop: 1.95
+- name: ATR_Periode
+  type: int
+  value: 14
+  optimize: false
+  source_type: numeric
+  start: 0
+  step: 1
+  stop: 28
+- name: ATR_Multiplicateur_StopLoss
+  type: float
+  value: 1.5
+  optimize: false
+  source_type: numeric
+  start: 0.75
+  step: 0.075
+  stop: 2.25
+- name: ATR_Multiplicateur_TakeProfit
+  type: float
+  value: 3.0
+  optimize: false
+  source_type: numeric
+  start: 1.5
+  step: 0.15
+  stop: 4.5
+- name: Risque_Par_Trade_Pct
+  type: float
+  value: 0.4
+  optimize: false
+  source_type: numeric
+  start: 0.2
+  step: 0.02
+  stop: 0.6
+- name: Risque_Agrege_Max_Pct
+  type: float
+  value: 2.5
+  optimize: false
+  source_type: numeric
+  start: 1.25
+  step: 0.125
+  stop: 3.75
+- name: Perte_Journaliere_Max_Pct
+  type: float
+  value: 2.0
+  optimize: false
+  source_type: numeric
+  start: 1.0
+  step: 0.1
+  stop: 3.0
+- name: News_Fichier_CSV
+  type: string
+  value: forex_calendar.csv
+  optimize: false
+  source_type: text
+- name: News_Devises_Filtrees
+  type: string
+  value: USD,EUR,GBP,JPY
+  optimize: false
+  source_type: text
+- name: News_Minutes_Avant_Evenement
+  type: int
+  value: 30
+  optimize: false
+  source_type: numeric
+  start: 0
+  step: 3
+  stop: 60
+- name: News_Minutes_Apres_Evenement
+  type: int
+  value: 15
+  optimize: false
+  source_type: numeric
+  start: 0
+  step: 1
+  stop: 30
+- name: Session_Heure_Debut
+  type: int
+  value: 9
+  optimize: false
+  source_type: numeric
+  start: 0
+  step: 1
+  stop: 19
+- name: Session_Minute_Debut
+  type: int
+  value: 0
+  optimize: false
+  source_type: numeric
+  start: 0
+  step: 1
+  stop: 10
+- name: Session_Heure_Fin
+  type: int
+  value: 21
+  optimize: false
+  source_type: numeric
+  start: 0
+  step: 2
+  stop: 42
+- name: Session_Minute_Fin
+  type: int
+  value: 0
+  optimize: false
+  source_type: numeric
+  start: 0
+  step: 1
+  stop: 10
+- name: Un_Seul_Trade_Par_Session
+  type: bool
+  value: true
+  optimize: false
+  source_type: bool
+- name: Jour_Dimanche
+  type: bool
+  value: false
+  optimize: false
+  source_type: bool
+- name: Jour_Lundi
+  type: bool
+  value: true
+  optimize: false
+  source_type: bool
+- name: Jour_Mardi
+  type: bool
+  value: true
+  optimize: false
+  source_type: bool
+- name: Jour_Mercredi
+  type: bool
+  value: true
+  optimize: false
+  source_type: bool
+- name: Jour_Jeudi
+  type: bool
+  value: true
+  optimize: false
+  source_type: bool
+- name: Jour_Vendredi
+  type: bool
+  value: true
+  optimize: false
+  source_type: bool
+- name: Jour_Samedi
+  type: bool
+  value: false
+  optimize: false
+  source_type: bool
+- name: Broker_Offset_Hiver_Minutes
+  type: int
+  value: 120
+  optimize: false
+  source_type: numeric
+  start: 0
+  step: 12
+  stop: 240
+- name: Broker_DST_Auto_Europe
+  type: bool
+  value: true
+  optimize: false
+  source_type: bool
+- name: EA_Numero_Magique
+  type: int
+  value: 50200001
+  optimize: false
+  source_type: numeric
+  start: 0
+  step: 5020000
+  stop: 100400002
+- name: EA_Slippage_Points
+  type: int
+  value: 20
+  optimize: false
+  source_type: numeric
+  start: 0
+  step: 2
+  stop: 40
+- name: Mode_Optimisation_Rapide
+  type: bool
+  value: false
+  optimize: false
+  source_type: bool
+- name: Affichage_Graphique_Active
+  type: bool
+  value: true
+  optimize: false
+  source_type: bool
+- name: Historique_Signaux_Jours
+  type: int
+  value: 30
+  optimize: false
+  source_type: numeric
+  start: 0
+  step: 3
+  stop: 60
+- name: Couleur_VWAP
+  type: enum
+  value: clrYellow
+  optimize: false
+  source_type: enum
+  options: &id001
+  - value: clrBlack
+    label: clrBlack
+  - value: clrDarkGreen
+    label: clrDarkGreen
+  - value: clrDarkSlateGray
+    label: clrDarkSlateGray
+  - value: clrDimGray
+    label: clrDimGray
+  - value: clrGray
+    label: clrGray
+  - value: clrLightGray
+    label: clrLightGray
+  - value: clrMaroon
+    label: clrMaroon
+  - value: clrOlive
+    label: clrOlive
+  - value: clrNavy
+    label: clrNavy
+  - value: clrPurple
+    label: clrPurple
+  - value: clrTeal
+    label: clrTeal
+  - value: clrDarkRed
+    label: clrDarkRed
+  - value: clrDarkOrange
+    label: clrDarkOrange
+  - value: clrDarkGoldenrod
+    label: clrDarkGoldenrod
+  - value: clrDarkKhaki
+    label: clrDarkKhaki
+  - value: clrDarkBlue
+    label: clrDarkBlue
+  - value: clrDarkCyan
+    label: clrDarkCyan
+  - value: clrDarkMagenta
+    label: clrDarkMagenta
+  - value: clrDarkOrchid
+    label: clrDarkOrchid
+  - value: clrDarkViolet
+    label: clrDarkViolet
+  - value: clrDarkSeaGreen
+    label: clrDarkSeaGreen
+  - value: clrDarkTurquoise
+    label: clrDarkTurquoise
+  - value: clrDarkSalmon
+    label: clrDarkSalmon
+  - value: clrDarkOliveGreen
+    label: clrDarkOliveGreen
+  - value: clrDarkSlateBlue
+    label: clrDarkSlateBlue
+  - value: clrDodgerBlue
+    label: clrDodgerBlue
+  - value: clrGold
+    label: clrGold
+  - value: clrGreenYellow
+    label: clrGreenYellow
+  - value: clrYellow
+    label: clrYellow
+  - value: clrSilver
+    label: clrSilver
+  - value: clrWhite
+    label: clrWhite
+  - value: clrRed
+    label: clrRed
+  - value: clrGreen
+    label: clrGreen
+  - value: clrBlue
+    label: clrBlue
+  - value: clrOrange
+    label: clrOrange
+  - value: clrCyan
+    label: clrCyan
+  - value: clrMagenta
+    label: clrMagenta
+  - value: clrPink
+    label: clrPink
+  - value: clrBrown
+    label: clrBrown
+  - value: clrCoral
+    label: clrCoral
+  - value: clrAqua
+    label: clrAqua
+  - value: clrLime
+    label: clrLime
+  - value: clrIndigo
+    label: clrIndigo
+  - value: clrViolet
+    label: clrViolet
+  - value: clrTomato
+    label: clrTomato
+  - value: clrSalmon
+    label: clrSalmon
+  - value: clrKhaki
+    label: clrKhaki
+  - value: clrPlum
+    label: clrPlum
+  - value: clrSkyBlue
+    label: clrSkyBlue
+  - value: clrSteelBlue
+    label: clrSteelBlue
+  - value: clrSlateGray
+    label: clrSlateGray
+  - value: clrSeaGreen
+    label: clrSeaGreen
+  - value: clrSienna
+    label: clrSienna
+  - value: clrTan
+    label: clrTan
+- name: Couleur_BB_Upper
+  type: enum
+  value: clrDodgerBlue
+  optimize: false
+  source_type: enum
+  options: *id001
+- name: Couleur_BB_Middle
+  type: enum
+  value: clrSilver
+  optimize: false
+  source_type: enum
+  options: *id001
+- name: Couleur_BB_Lower
+  type: enum
+  value: clrDodgerBlue
+  optimize: false
+  source_type: enum
+  options: *id001
+- name: Dashboard_X_Pixels
+  type: int
+  value: 10
+  optimize: false
+  source_type: numeric
+  start: 0
+  step: 1
+  stop: 20
+- name: Dashboard_Y_Pixels
+  type: int
+  value: 20
+  optimize: false
+  source_type: numeric
+  start: 0
+  step: 2
+  stop: 40
+- name: Dashboard_Taille_Police
+  type: int
+  value: 9
+  optimize: false
+  source_type: numeric
+  start: 0
+  step: 1
+  stop: 19
+- name: Dashboard_Couleur_Texte
+  type: enum
+  value: clrWhite
+  optimize: false
+  source_type: enum
+  options: *id001
+- name: Dashboard_Couleur_OK
+  type: enum
+  value: clrLime
+  optimize: false
+  source_type: enum
+  options: *id001
+- name: Dashboard_Couleur_KO
+  type: enum
+  value: clrRed
+  optimize: false
+  source_type: enum
+  options: *id001
+- name: Dashboard_Couleur_Neutre
+  type: enum
+  value: clrGray
+  optimize: false
+  source_type: enum
+  options: *id001

@@ -1,0 +1,60 @@
+# Global platform configuration.
+# Local overrides go in config/global.local.yaml (gitignored).
+
+project:
+  name: mt5-research-engine
+  timezone: UTC
+
+paths:
+  mt5_instances: mt5_instances
+  runs: runs
+  database: database/platform.db
+  logs: logs
+  strategies: strategies
+
+workers:
+  count: 1                       # number of parallel workers (== MT5 instances)
+  mt5_timeout_seconds: 3600      # kill a backtest after this many seconds
+  poll_interval_seconds: 1.0     # scheduler poll interval
+  scheduler_enabled: true        # false = API starts with auto-dispatch paused
+  graceful_shutdown_seconds: 30  # how long to wait for a job to finish on stop
+
+orchestrator:
+  poll_interval_seconds: 5.0
+  max_jobs_per_strategy_in_flight: 200
+
+logging:
+  level: INFO                    # DEBUG | INFO | WARNING | ERROR | CRITICAL
+  json_format: true
+  rotate_max_bytes: 10485760     # 10 MiB
+  rotate_backup_count: 5
+
+system_monitor:
+  enabled: true
+  cpu_warn_pct: 90
+  ram_warn_pct: 90
+  disk_free_warn_gb: 5
+
+# --- 2-stage pipeline (v2) -------------------------------------------------
+# screening = the optimization phase. Use a fast model (1_min_ohlc) so the
+#             genetic search covers a wide parameter space cheaply.
+# validation = the WFA phase. Use the most realistic model (every_tick_real)
+#              so the out-of-sample verdict is trustworthy.
+#
+# A per-strategy override is still possible via tester.model in the strategy's
+# config.yaml — that wins over these defaults when set.
+pipeline:
+  version: 2
+  screening:
+    test_model: 1_min_ohlc       # every_tick | 1_min_ohlc | open_prices | every_tick_real
+  validation:
+    test_model: every_tick_real
+
+# --- AI analysis ------------------------------------------------------------
+# The Analysis page can call an LLM to produce a structured review of a
+# group's results. API keys live in `.env` (gitignored) — never here.
+ai_analysis:
+  provider: anthropic            # anthropic | openai | openrouter
+  model: claude-sonnet-4-5       # leave blank to use the provider's default
+  max_tokens: 2000
+  temperature: 0.2

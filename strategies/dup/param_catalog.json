@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "scanned_at": "2026-06-18T20:46:20+00:00",
+  "strategy_id": "dup",
+  "ea_path": "C:\\Users\\chall\\AppData\\Local\\Temp\\pytest-of-chall\\pytest-72\\test_import_strategy_folder_up0\\Experts\\Dup.ex5",
+  "ea_name": "Dup.ex5",
+  "ea_hash": "8405ae6de3ebde2a",
+  "mq5_path": null,
+  "set_path": null,
+  "set_hash": null,
+  "param_source": "manual",
+  "param_count": 0,
+  "parse_warning": null,
+  "confidence": "error",
+  "diagnostics": [
+    {
+      "code": "missing_mq5",
+      "level": "error",
+      "message": "Aucun fichier .mq5 trouvé pour cet EA"
+    }
+  ],
+  "mq5_analysis": null,
+  "parameters": []
+}

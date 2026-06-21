@@ -1,0 +1,24 @@
+# Apple-inspired Streamlit theme — palette extracted from
+# docs/design/apple-DESIGN.md (Action Blue + parchment + near-black ink).
+#
+# Streamlit's [theme] only covers the basics. The rest (typography,
+# pill buttons, hairline borders, spacing rhythm) is applied as CSS by
+# src/dashboard/_theme.py.
+
+[theme]
+base = "light"
+primaryColor = "#0066cc"                # Action Blue
+backgroundColor = "#ffffff"             # Pure white canvas
+secondaryBackgroundColor = "#f5f5f7"    # Parchment (sidebar, expanders)
+textColor = "#1d1d1f"                   # Near-black ink
+font = "sans serif"
+
+[server]
+headless = true
+runOnSave = false
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"

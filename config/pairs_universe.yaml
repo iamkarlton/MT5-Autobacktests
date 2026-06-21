@@ -1,0 +1,18 @@
+# Global symbol × timeframe universe for batch test creation.
+# Editable from Nouveau test or directly in this file.
+
+symbols:
+  - EURUSD
+  - GBPUSD
+  - US500
+  - XAUUSD
+
+timeframes:
+  - M5
+  - M15
+  - H1
+  - H4
+
+date_range:
+  start: "2024-01-01"
+  end: "2025-01-01"

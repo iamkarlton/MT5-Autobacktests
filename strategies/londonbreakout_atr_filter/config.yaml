@@ -1,0 +1,121 @@
+# Strategy: londonbreakout_atr_filter
+# Last edited via the dashboard Settings page.
+
+strategy:
+  id: londonbreakout_atr_filter
+  ea_name: LondonBreakout_ATR_Filter.ex5
+  ea_path: C:\Users\chall\Claude Code\MT5 autobacktests\mt5_instances\mt5_01\MQL5\Experts\LondonBreakout_ATR_Filter.ex5
+  source: imported
+  description: Imported from C:\Users\chall\Claude Code\MT5 autobacktests\mt5_instances\mt5_01\MQL5\Experts\LondonBreakout_ATR_Filter.ex5
+  import_folder: C:\Users\chall\Claude Code\MT5 autobacktests\mt5_instances\mt5_01\MQL5\Experts
+universe:
+  symbols:
+  - EURUSD
+  timeframes:
+  - H1
+  date_range:
+    start: '2024-01-01'
+    end: '2025-01-01'
+tester:
+  model: 1
+  optimization_mode: 2
+  forward_mode: 0
+  spread: 0
+  deposit: 10000
+  currency: USD
+  leverage: 100
+  execution_delay: 0
+parameters:
+- name: RiskPercent
+  type: float
+  value: 1.0
+  optimize: false
+  source_type: numeric
+  start: 0.5
+  step: 0.05
+  stop: 1.5
+- name: FixedLot
+  type: float
+  value: 0.0
+  optimize: false
+  source_type: numeric
+  start: 0.0
+  step: 0.1
+  stop: 1.0
+- name: StartRangeHour
+  type: int
+  value: 1
+  optimize: false
+  source_type: numeric
+  start: 0
+  step: 1
+  stop: 11
+- name: EndRangeHour
+  type: int
+  value: 8
+  optimize: false
+  source_type: numeric
+  start: 0
+  step: 1
+  stop: 18
+- name: CancelHour
+  type: int
+  value: 13
+  optimize: false
+  source_type: numeric
+  start: 0
+  step: 1
+  stop: 26
+- name: BufferPips
+  type: float
+  value: 2.0
+  optimize: false
+  source_type: numeric
+  start: 1.0
+  step: 0.1
+  stop: 3.0
+- name: RewardRatio
+  type: float
+  value: 1.5
+  optimize: false
+  source_type: numeric
+  start: 0.75
+  step: 0.075
+  stop: 2.25
+- name: MagicNumber
+  type: int
+  value: 777888
+  optimize: false
+  source_type: numeric
+  start: 0
+  step: 77788
+  stop: 1555776
+- name: UseATRFilter
+  type: bool
+  value: true
+  optimize: false
+  source_type: bool
+- name: ATRPeriod
+  type: int
+  value: 14
+  optimize: false
+  source_type: numeric
+  start: 0
+  step: 1
+  stop: 28
+- name: MinATRMultiple
+  type: float
+  value: 0.5
+  optimize: false
+  source_type: numeric
+  start: 0.25
+  step: 0.025
+  stop: 0.75
+- name: MaxATRMultiple
+  type: float
+  value: 1.5
+  optimize: false
+  source_type: numeric
+  start: 0.75
+  step: 0.075
+  stop: 2.25

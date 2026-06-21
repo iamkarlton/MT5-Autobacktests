@@ -1,0 +1,28 @@
+# Declaration of the portable MT5 instances available on this machine.
+# Each instance MUST be a fully self-contained portable MT5 install.
+# Paths can be absolute or relative to the project root.
+#
+# IMPORTANT: never point two instances at the same folder. Each one must own
+# its own MQL5/, history/, logs/ and config/ directories.
+
+defaults:
+  portable: true
+  # Default account used for tester (demo, broker-agnostic). Strategies can
+  # override these in their own config.yaml.
+  deposit: 10000
+  currency: USD
+  leverage: 100
+
+instances:
+  - id: mt5_01
+    path: mt5_instances/mt5_01
+    terminal_exe: terminal64.exe
+    enabled: true
+
+  - id: mt5_02
+    path: mt5_instances/mt5_02
+    terminal_exe: terminal64.exe
+    enabled: false
+
+  # Add more instances as needed. The `workers.count` value in global.yaml
+  # must not exceed the number of `enabled: true` instances declared here.

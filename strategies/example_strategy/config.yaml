@@ -1,0 +1,62 @@
+# Example strategy configuration.
+# Used by the project's tests. Don't delete this folder even if you don't
+# plan to run it — the test suite expects it to exist.
+
+strategy:
+  id: example_strategy
+  ea_name: ExampleEA
+  description: >
+    Simple trend-following EA used as a scaffolding example.
+    Replace with your real strategy notes.
+
+universe:
+  symbols:
+    - EURUSD
+    - GBPUSD
+    - USDJPY
+  timeframes:
+    - M15
+    - H1
+  date_range:
+    start: 2018-01-01
+    end:   2024-12-31
+
+tester:
+  model: 1
+  optimization_mode: 2
+  forward_mode: 0
+  spread: 0
+  deposit: 10000
+  currency: USD
+  leverage: 100
+  execution_delay: 0
+
+parameters:
+  - name: TakeProfit
+    type: int
+    value: 100
+    start: 50
+    step:  10
+    stop:  300
+    optimize: true
+
+  - name: StopLoss
+    type: int
+    value: 50
+    start: 20
+    step:  10
+    stop:  200
+    optimize: true
+
+  - name: MaPeriod
+    type: int
+    value: 50
+    start: 10
+    step:  5
+    stop:  200
+    optimize: true
+
+  - name: UseTrailing
+    type: bool
+    value: true
+    optimize: false

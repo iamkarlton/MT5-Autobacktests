@@ -1,0 +1,221 @@
+# Strategy: 2_adx_vwap_meanreversion_fx
+# Last edited via the dashboard Settings page.
+
+strategy:
+  id: 2_adx_vwap_meanreversion_fx
+  ea_name: 2-ADX_VWAP_MeanReversion_FX.ex5
+  ea_path: C:\Users\chall\Claude Code\MT5 autobacktests\mt5_instances\mt5_01\MQL5\Experts\2-ADX_VWAP_MeanReversion_FX.ex5
+  source: imported
+  description: Imported from C:\Users\chall\Claude Code\MT5 autobacktests\mt5_instances\mt5_01\MQL5\Experts\2-ADX_VWAP_MeanReversion_FX.ex5
+  import_folder: C:\Users\chall\Claude Code\MT5 autobacktests\mt5_instances\mt5_01\MQL5\Experts
+universe:
+  symbols:
+  - EURUSD
+  timeframes:
+  - H1
+  date_range:
+    start: '2024-01-01'
+    end: '2025-01-01'
+tester:
+  model: 1
+  optimization_mode: 2
+  forward_mode: 0
+  spread: 0
+  deposit: 10000
+  currency: USD
+  leverage: 100
+  execution_delay: 0
+parameters:
+- name: Symbols_CommaList
+  type: string
+  value: EURUSD,GBPUSD,USDJPY,AUDUSD,XAUUSD
+  optimize: false
+  source_type: text
+- name: Timeframe_Entry
+  type: enum
+  value: PERIOD_M15
+  optimize: false
+  source_type: enum
+  options:
+  - value: PERIOD_M1
+    label: PERIOD_M1
+  - value: PERIOD_M2
+    label: PERIOD_M2
+  - value: PERIOD_M3
+    label: PERIOD_M3
+  - value: PERIOD_M4
+    label: PERIOD_M4
+  - value: PERIOD_M5
+    label: PERIOD_M5
+  - value: PERIOD_M6
+    label: PERIOD_M6
+  - value: PERIOD_M10
+    label: PERIOD_M10
+  - value: PERIOD_M12
+    label: PERIOD_M12
+  - value: PERIOD_M15
+    label: PERIOD_M15
+  - value: PERIOD_M20
+    label: PERIOD_M20
+  - value: PERIOD_M30
+    label: PERIOD_M30
+  - value: PERIOD_H1
+    label: PERIOD_H1
+  - value: PERIOD_H2
+    label: PERIOD_H2
+  - value: PERIOD_H3
+    label: PERIOD_H3
+  - value: PERIOD_H4
+    label: PERIOD_H4
+  - value: PERIOD_H6
+    label: PERIOD_H6
+  - value: PERIOD_H8
+    label: PERIOD_H8
+  - value: PERIOD_H12
+    label: PERIOD_H12
+  - value: PERIOD_D1
+    label: PERIOD_D1
+  - value: PERIOD_W1
+    label: PERIOD_W1
+  - value: PERIOD_MN1
+    label: PERIOD_MN1
+- name: ADX_Periode
+  type: int
+  value: 14
+  optimize: false
+  source_type: numeric
+  start: 0
+  step: 1
+  stop: 28
+- name: ADX_Seuil_Range_Max
+  type: float
+  value: 20.0
+  optimize: false
+  source_type: numeric
+  start: 10.0
+  step: 1.0
+  stop: 30.0
+- name: ATR_Periode
+  type: int
+  value: 14
+  optimize: false
+  source_type: numeric
+  start: 0
+  step: 1
+  stop: 28
+- name: ATR_Multiplicateur_StopLoss
+  type: float
+  value: 0.6
+  optimize: false
+  source_type: numeric
+  start: 0.3
+  step: 0.03
+  stop: 0.9
+- name: VWAP_ZScore_Distance_Min
+  type: float
+  value: 1.5
+  optimize: false
+  source_type: numeric
+  start: 0.75
+  step: 0.075
+  stop: 2.25
+- name: RR_Ratio_Cible
+  type: float
+  value: 1.2
+  optimize: false
+  source_type: numeric
+  start: 0.6
+  step: 0.06
+  stop: 1.8
+- name: Risque_Par_Trade_Pct
+  type: float
+  value: 0.4
+  optimize: false
+  source_type: numeric
+  start: 0.2
+  step: 0.02
+  stop: 0.6
+- name: Risque_Agrege_Max_Pct
+  type: float
+  value: 2.5
+  optimize: false
+  source_type: numeric
+  start: 1.25
+  step: 0.125
+  stop: 3.75
+- name: Perte_Journaliere_Max_Pct
+  type: float
+  value: 2.0
+  optimize: false
+  source_type: numeric
+  start: 1.0
+  step: 0.1
+  stop: 3.0
+- name: News_Fichier_CSV
+  type: string
+  value: forex_calendar.csv
+  optimize: false
+  source_type: text
+- name: News_Devises_Filtrees
+  type: string
+  value: USD,EUR,GBP,JPY,AUD
+  optimize: false
+  source_type: text
+- name: News_Minutes_Avant_Evenement
+  type: int
+  value: 30
+  optimize: false
+  source_type: numeric
+  start: 0
+  step: 3
+  stop: 60
+- name: News_Minutes_Apres_Evenement
+  type: int
+  value: 15
+  optimize: false
+  source_type: numeric
+  start: 0
+  step: 1
+  stop: 30
+- name: Broker_Offset_Hiver_Minutes
+  type: int
+  value: 120
+  optimize: false
+  source_type: numeric
+  start: 0
+  step: 12
+  stop: 240
+- name: Broker_DST_Auto_Europe
+  type: bool
+  value: true
+  optimize: false
+  source_type: bool
+- name: Broker_Offset_SessionWindow_Hiver
+  type: int
+  value: 2
+  optimize: false
+  source_type: numeric
+  start: 0
+  step: 1
+  stop: 12
+- name: EA_Numero_Magique
+  type: int
+  value: 24290429
+  optimize: false
+  source_type: numeric
+  start: 0
+  step: 2429042
+  stop: 48580858
+- name: EA_Slippage_Points
+  type: int
+  value: 20
+  optimize: false
+  source_type: numeric
+  start: 0
+  step: 2
+  stop: 40
+- name: EA_CVD_Proxy_Actif
+  type: bool
+  value: false
+  optimize: false
+  source_type: bool
