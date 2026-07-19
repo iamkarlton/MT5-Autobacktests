@@ -184,6 +184,95 @@ def test_import_folder_endpoint(client: TestClient, tmp_path: Path, monkeypatch)
     assert "b" in ids
 
 
+def test_archive_restore_strategy_endpoints(client: TestClient, tmp_path: Path, monkeypatch) -> None:
+    from autobacktests import ea_import as ei_mod
+
+    monkeypatch.setattr(ei_mod, "REPO_ROOT", tmp_path)
+    sid = "api_archived_ea"
+    ei_mod.write_strategy_config(
+        sid,
+        {
+            "strategy": {"id": sid, "ea_name": "ApiArchived.ex5", "source": "imported"},
+            "parameters": [],
+        },
+    )
+
+    listed = client.get("/api/strategies").json()
+    assert sid in {s["id"] for s in listed}
+
+    arch = client.post(f"/api/strategies/{sid}/archive")
+    assert arch.status_code == 200
+    assert arch.json()["archived"] is True
+
+    listed_active = client.get("/api/strategies").json()
+    assert sid not in {s["id"] for s in listed_active}
+
+    listed_all = client.get("/api/strategies?include_archived=true").json()
+    row = next(s for s in listed_all if s["id"] == sid)
+    assert row["archived"] is True
+
+    restore = client.post(f"/api/strategies/{sid}/restore")
+    assert restore.status_code == 200
+    assert restore.json()["archived"] is False
+
+    listed_after = client.get("/api/strategies").json()
+    assert sid in {s["id"] for s in listed_after}
+
+
+def test_archive_all_active_endpoint(client: TestClient, tmp_path: Path, monkeypatch) -> None:
+    from autobacktests import ea_import as ei_mod
+
+    monkeypatch.setattr(ei_mod, "REPO_ROOT", tmp_path)
+    for sid in ("bulk_a", "bulk_b"):
+        ei_mod.write_strategy_config(
+            sid,
+            {
+                "strategy": {"id": sid, "ea_name": f"{sid}.ex5", "source": "imported"},
+                "parameters": [],
+            },
+        )
+
+    r = client.post("/api/strategies/archive-all-active")
+    assert r.status_code == 200
+    data = r.json()
+    assert data["archived_count"] == 2
+    assert data["skipped_count"] == 0
+
+    listed = client.get("/api/strategies").json()
+    assert listed == []
+
+    archived = client.get("/api/strategies?include_archived=true").json()
+    assert {s["id"] for s in archived} == {"bulk_a", "bulk_b"}
+    assert all(s["archived"] for s in archived)
+
+
+def test_import_folder_with_selection(client: TestClient, tmp_path: Path, monkeypatch) -> None:
+    from autobacktests import ea_import as ei_mod
+
+    monkeypatch.setattr(ei_mod, "REPO_ROOT", tmp_path)
+    folder = tmp_path / "ExpertsSel"
+    folder.mkdir()
+    (folder / "One.ex5").write_bytes(b"1")
+    (folder / "Two.ex5").write_bytes(b"2")
+
+    r = client.post(
+        "/api/strategies/import-folder",
+        json={
+            "folder_path": str(folder),
+            "recursive": True,
+            "strategy_ids": ["one"],
+        },
+    )
+    assert r.status_code == 200
+    data = r.json()
+    assert data["total_ex5"] == 1
+    assert data["imported"] == 1
+    listed = client.get("/api/strategies").json()
+    ids = {s["id"] for s in listed}
+    assert "one" in ids
+    assert "two" not in ids
+
+
 def test_parse_set_endpoint(client: TestClient, tmp_path: Path) -> None:
     set_file = tmp_path / "p.set"
     set_file.write_text("A=1||2||1||10||Y\n", encoding="utf-8")

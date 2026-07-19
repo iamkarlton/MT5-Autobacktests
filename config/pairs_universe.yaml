@@ -6,13 +6,24 @@ symbols:
   - GBPUSD
   - US500
   - XAUUSD
+  - USDJPY
+  - BTCUSD
+  - USDCHF
+  - EURCAD
+  - GBPJPY
+  - NZDUSD
+  - USDCAD
+  - USTEC
+  - DE40
 
 timeframes:
   - M5
   - M15
+  - M30
   - H1
   - H4
+  - D1
 
 date_range:
-  start: "2024-01-01"
-  end: "2025-01-01"
+  start: "2021-01-01"
+  end: "2025-12-31"

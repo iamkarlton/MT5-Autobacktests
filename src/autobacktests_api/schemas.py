@@ -14,6 +14,10 @@ class StrategySummary(BaseModel):
     source: str | None = None
     param_count: int = 0
     config_path: str | None = None
+    archived: bool = False
+    archived_at: str | None = None
+    parse_warning: str | None = None
+    param_source: str | None = None
 
 
 class PathRequest(BaseModel):
@@ -35,6 +39,8 @@ class ImportStrategyRequest(BaseModel):
 class ImportFolderRequest(BaseModel):
     folder_path: str
     recursive: bool = True
+    strategy_ids: list[str] | None = None
+    ea_paths: list[str] | None = None
 
 
 class CreateTestRequest(BaseModel):

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -359,10 +360,31 @@ def import_strategy_folder(
     folder_path: str,
     *,
     recursive: bool = True,
+    strategy_ids: list[str] | None = None,
+    ea_paths: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Import every .ex5 under folder_path into strategies/<id>/config.yaml."""
+    """Import .ex5 under folder_path into strategies/<id>/config.yaml.
+
+    When ``strategy_ids`` or ``ea_paths`` is set, only matching files are imported.
+    """
     root = normalize_folder_path(folder_path)
     ex5_files = scan_ea_folder(root, recursive=recursive)
+    if strategy_ids is not None:
+        allowed_ids = {sid.strip().lower() for sid in strategy_ids if sid.strip()}
+        ex5_files = [
+            ex5 for ex5 in ex5_files
+            if strategy_id_from_ex5(ex5, root) in allowed_ids
+        ]
+    elif ea_paths is not None:
+        allowed_paths = {
+            str(Path(p).resolve()).lower()
+            for p in ea_paths
+            if str(p).strip()
+        }
+        ex5_files = [
+            ex5 for ex5 in ex5_files
+            if str(ex5.resolve()).lower() in allowed_paths
+        ]
     results: list[dict[str, Any]] = []
     imported = updated = failed = 0
 
@@ -841,7 +863,89 @@ def create_strategy_from_paths(
     }
 
 
-def list_strategy_summaries() -> list[dict[str, Any]]:
+def _load_strategy_yaml(strategy_id: str) -> dict[str, Any]:
+    cfg_path = REPO_ROOT / "strategies" / strategy_id / "config.yaml"
+    if not cfg_path.is_file():
+        raise ConfigError(f"strategy not found: {strategy_id}")
+    try:
+        return yaml.safe_load(cfg_path.read_text(encoding="utf-8")) or {}
+    except (OSError, yaml.YAMLError) as e:
+        raise ConfigError(f"invalid config for {strategy_id}: {e}") from e
+
+
+def archive_strategy(strategy_id: str) -> dict[str, Any]:
+    """Mark a strategy as archived (hidden from active list, files kept)."""
+    cfg = _load_strategy_yaml(strategy_id)
+    strat = cfg.setdefault("strategy", {})
+    archived_at = datetime.now(timezone.utc).isoformat()
+    strat["archived"] = True
+    strat["archived_at"] = archived_at
+    write_strategy_config(strategy_id, cfg)
+    return {"id": strategy_id, "archived": True, "archived_at": archived_at}
+
+
+def restore_strategy(strategy_id: str) -> dict[str, Any]:
+    """Restore an archived strategy to the active list."""
+    cfg = _load_strategy_yaml(strategy_id)
+    strat = cfg.setdefault("strategy", {})
+    strat["archived"] = False
+    strat.pop("archived_at", None)
+    write_strategy_config(strategy_id, cfg)
+    return {"id": strategy_id, "archived": False, "archived_at": None}
+
+
+def archive_all_active_strategies() -> dict[str, Any]:
+    """Archive every non-archived strategy (bulk clear of active list)."""
+    root = REPO_ROOT / "strategies"
+    results: list[dict[str, Any]] = []
+    archived_count = 0
+    skipped_count = 0
+    failed = 0
+
+    if not root.is_dir():
+        return {
+            "archived_count": 0,
+            "skipped_count": 0,
+            "failed": 0,
+            "results": [],
+        }
+
+    for p in sorted(root.iterdir()):
+        if not p.is_dir():
+            continue
+        cfg_path = p / "config.yaml"
+        if not cfg_path.is_file():
+            continue
+        try:
+            cfg = yaml.safe_load(cfg_path.read_text(encoding="utf-8")) or {}
+        except (OSError, yaml.YAMLError):
+            cfg = {}
+        strat = cfg.get("strategy") or {}
+        if bool(strat.get("archived")):
+            skipped_count += 1
+            results.append({"id": p.name, "status": "skipped"})
+            continue
+        try:
+            out = archive_strategy(p.name)
+            archived_count += 1
+            results.append({
+                "id": p.name,
+                "status": "archived",
+                "archived_at": out.get("archived_at"),
+            })
+        except ConfigError as e:
+            failed += 1
+            results.append({"id": p.name, "status": "failed", "error": str(e)})
+
+    return {
+        "archived_count": archived_count,
+        "skipped_count": skipped_count,
+        "failed": failed,
+        "results": results,
+    }
+
+
+def list_strategy_summaries(*, include_archived: bool = False) -> list[dict[str, Any]]:
     root = REPO_ROOT / "strategies"
     if not root.is_dir():
         return []
@@ -857,6 +961,9 @@ def list_strategy_summaries() -> list[dict[str, Any]]:
         except (OSError, yaml.YAMLError):
             cfg = {}
         strat = cfg.get("strategy") or {}
+        archived = bool(strat.get("archived"))
+        if archived and not include_archived:
+            continue
         params = cfg.get("parameters") or []
         if isinstance(params, dict):
             param_count = len(params)
@@ -864,6 +971,17 @@ def list_strategy_summaries() -> list[dict[str, Any]]:
             param_count = len(params)
         else:
             param_count = 0
+        parse_warning: str | None = None
+        param_source: str | None = strat.get("param_source")
+        try:
+            from autobacktests.ea_analyzer import load_param_catalog
+
+            catalog = load_param_catalog(p.name)
+            if catalog:
+                parse_warning = catalog.get("parse_warning")
+                param_source = catalog.get("param_source") or param_source
+        except Exception:  # noqa: BLE001
+            pass
         out.append({
             "id": p.name,
             "ea_name": strat.get("ea_name"),
@@ -871,6 +989,10 @@ def list_strategy_summaries() -> list[dict[str, Any]]:
             "source": strat.get("source", "builtin"),
             "param_count": param_count,
             "config_path": str(cfg_path),
+            "archived": archived,
+            "archived_at": strat.get("archived_at"),
+            "parse_warning": parse_warning,
+            "param_source": param_source,
         })
     return out
 

@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
+  archiveAllActiveStrategies,
+  archiveStrategy,
   getParams,
   importStrategy,
   importStrategyFolder,
@@ -10,6 +12,7 @@ import {
   previewStrategyFolder,
   refreshAllParamsFromMq5,
   refreshParamsFromMq5,
+  restoreStrategy,
   saveParams,
   type FolderImportResult,
   type FolderPreviewResult,
@@ -27,14 +30,20 @@ import { applyParamFieldUpdate, withSuggestedRanges } from "../utils/paramHelper
 
 export default function EaManagerPage() {
   const qc = useQueryClient();
-  const { data: strategies = [] } = useQuery({
+  const [showArchived, setShowArchived] = useState(false);
+  const { data: allStrategies = [] } = useQuery({
     queryKey: ["strategies"],
-    queryFn: listStrategies,
+    queryFn: () => listStrategies(true),
   });
+  const displayedStrategies = showArchived
+    ? allStrategies.filter((s) => s.archived)
+    : allStrategies.filter((s) => !s.archived);
+  const archivedCount = allStrategies.filter((s) => s.archived).length;
 
   const [folderPath, setFolderPath] = useState("");
   const [folderPreview, setFolderPreview] = useState<FolderPreviewResult | null>(null);
   const [folderResult, setFolderResult] = useState<FolderImportResult | null>(null);
+  const [selectedEaPaths, setSelectedEaPaths] = useState<Set<string>>(new Set());
   const [diagnosticItem, setDiagnosticItem] = useState<FolderPreviewItem | null>(null);
   const [eaPath, setEaPath] = useState("");
   const [setPath, setSetPath] = useState("");
@@ -44,6 +53,8 @@ export default function EaManagerPage() {
   const [activeId, setActiveId] = useState("");
   const [message, setMessage] = useState("");
   const [messageIsError, setMessageIsError] = useState(false);
+  const [listMessage, setListMessage] = useState("");
+  const [listMessageIsError, setListMessageIsError] = useState(false);
 
   const setOk = (text: string) => {
     setMessage(text);
@@ -54,11 +65,89 @@ export default function EaManagerPage() {
     setMessageIsError(true);
   };
 
+  const applyFolderImportSuccess = (res: FolderImportResult) => {
+    setFolderResult(res);
+    setFolderPreview((prev) => ({
+      folder_path: res.folder_path,
+      folder_exists: true,
+      recursive: res.recursive,
+      total_ex5: res.total_ex5,
+      sample_ex5: prev?.sample_ex5 ?? res.results.slice(0, 10).map((r) => r.ea_path),
+      items: res.results.map((r) => ({
+        ea_path: r.ea_path,
+        ea_name: r.ea_name,
+        strategy_id: r.strategy_id,
+        mq5_path: null,
+        set_path: null,
+        param_count: r.param_count ?? 0,
+        param_source: r.param_source ?? "manual",
+        parse_warning: r.parse_warning ?? null,
+        confidence: r.confidence,
+      })),
+      zero_param_count: res.results.filter((r) => (r.param_count ?? 0) === 0).length,
+    }));
+    if (res.total_ex5 === 0) {
+      setErr(
+        `Import terminé : 0 .ex5 dans ${res.folder_path}. ` +
+          "Testez d'abord le dossier ou choisissez MQL5\\Experts."
+      );
+    } else {
+      const zeroCount = res.results.filter((r) => (r.param_count ?? 0) === 0).length;
+      const zeroHint =
+        zeroCount > 0
+          ? ` — ${zeroCount} EA sans paramètre : utilisez « Rafraîchir tous depuis .mq5 »`
+          : "";
+      setOk(
+        `Import terminé : ${res.results.length} EA traité(s) — ${res.imported} importés, ` +
+          `${res.updated} mis à jour, ${res.failed} échec(s)${zeroHint}`
+      );
+    }
+    qc.invalidateQueries({ queryKey: ["strategies"] });
+  };
+
+  const prefillIndividualImport = (item: FolderPreviewItem) => {
+    setEaPath(item.ea_path);
+    setMq5Path(item.mq5_path ?? "");
+    setSetPath(item.set_path ?? "");
+    setStrategyId(item.strategy_id);
+    setDiagnosticItem(null);
+    setOk(
+      `Champs préremplis pour ${item.ea_name} — vérifiez les chemins puis importez ou parsez le .mq5.`
+    );
+    window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+  };
+
+  const toggleEaSelection = (eaPath: string) => {
+    setSelectedEaPaths((prev) => {
+      const next = new Set(prev);
+      if (next.has(eaPath)) next.delete(eaPath);
+      else next.add(eaPath);
+      return next;
+    });
+  };
+
+  const selectAllPreview = () => {
+    if (!folderPreview?.items) return;
+    setSelectedEaPaths(new Set(folderPreview.items.map((i) => i.ea_path)));
+  };
+
+  const selectOkPreviewOnly = () => {
+    if (!folderPreview?.items) return;
+    setSelectedEaPaths(
+      new Set(
+        folderPreview.items
+          .filter((i) => i.confidence === "ok" && i.param_count > 0)
+          .map((i) => i.ea_path)
+      )
+    );
+  };
+
   const previewMut = useMutation({
     mutationFn: () => previewStrategyFolder(folderPath, true),
     onMutate: () => setOk("Test du dossier en cours…"),
     onSuccess: (res) => {
       setFolderPreview(res);
+      setSelectedEaPaths(new Set((res.items ?? []).map((i) => i.ea_path)));
       if (res.total_ex5 === 0) {
         setErr(
           `Dossier trouvé : ${res.folder_path} — mais 0 fichier .ex5 détecté. ` +
@@ -79,48 +168,61 @@ export default function EaManagerPage() {
   });
 
   const folderMut = useMutation({
-    mutationFn: () => importStrategyFolder(folderPath, true),
+    mutationFn: (selection?: { eaPaths?: string[] }) =>
+      importStrategyFolder(folderPath, true, {
+        eaPaths: selection?.eaPaths,
+      }),
     onMutate: () => setOk("Scan et import en cours… cela peut prendre une minute."),
+    onSuccess: applyFolderImportSuccess,
+    onError: (e) => setErr((e as Error).message),
+  });
+
+  const archiveMut = useMutation({
+    mutationFn: (id: string) => archiveStrategy(id),
     onSuccess: (res) => {
-      setFolderResult(res);
-      setFolderPreview((prev) => ({
-        folder_path: res.folder_path,
-        folder_exists: true,
-        recursive: res.recursive,
-        total_ex5: res.total_ex5,
-        sample_ex5: prev?.sample_ex5 ?? res.results.slice(0, 10).map((r) => r.ea_path),
-        items: res.results.map((r) => ({
-          ea_path: r.ea_path,
-          ea_name: r.ea_name,
-          strategy_id: r.strategy_id,
-          mq5_path: null,
-          set_path: null,
-          param_count: r.param_count ?? 0,
-          param_source: r.param_source ?? "manual",
-          parse_warning: r.parse_warning ?? null,
-          confidence: r.confidence,
-        })),
-        zero_param_count: res.results.filter((r) => (r.param_count ?? 0) === 0).length,
-      }));
-      if (res.total_ex5 === 0) {
-        setErr(
-          `Import terminé : 0 .ex5 dans ${res.folder_path}. ` +
-            "Testez d'abord le dossier ou choisissez MQL5\\Experts."
-        );
-      } else {
-        const zeroCount = res.results.filter((r) => (r.param_count ?? 0) === 0).length;
-        const zeroHint =
-          zeroCount > 0
-            ? ` — ${zeroCount} EA sans paramètre : utilisez « Rafraîchir tous depuis .mq5 »`
-            : "";
-        setOk(
-          `Import terminé : ${res.total_ex5} EA — ${res.imported} importés, ` +
-            `${res.updated} mis à jour, ${res.failed} échec(s)${zeroHint}`
-        );
-      }
+      setListMessage(`EA « ${res.id} » archivé.`);
+      setListMessageIsError(false);
+      setOk(`EA « ${res.id} » retiré de la liste active (archivé).`);
+      if (activeId === res.id) setActiveId("");
       qc.invalidateQueries({ queryKey: ["strategies"] });
     },
-    onError: (e) => setErr((e as Error).message),
+    onError: (e) => {
+      setListMessage((e as Error).message);
+      setListMessageIsError(true);
+      setErr((e as Error).message);
+    },
+  });
+
+  const archiveAllMut = useMutation({
+    mutationFn: () => archiveAllActiveStrategies(),
+    onSuccess: (res) => {
+      const failHint = res.failed > 0 ? ` — ${res.failed} échec(s)` : "";
+      setListMessage(`${res.archived_count} EA archivé(s) — liste active vide.${failHint}`);
+      setListMessageIsError(false);
+      setOk(`${res.archived_count} EA archivés — vous pouvez réimporter un dossier.`);
+      setActiveId("");
+      qc.invalidateQueries({ queryKey: ["strategies"] });
+    },
+    onError: (e) => {
+      setListMessage((e as Error).message);
+      setListMessageIsError(true);
+      setErr((e as Error).message);
+    },
+  });
+
+  const restoreMut = useMutation({
+    mutationFn: (id: string) => restoreStrategy(id),
+    onSuccess: (res) => {
+      setListMessage(`EA « ${res.id} » restauré.`);
+      setListMessageIsError(false);
+      setOk(`EA « ${res.id} » restauré dans la liste active.`);
+      qc.invalidateQueries({ queryKey: ["strategies"] });
+    },
+    onError: (e) => {
+      setListMessage((e as Error).message);
+      setListMessageIsError(true);
+      setErr((e as Error).message);
+    },
   });
 
   const refreshAllMq5Mut = useMutation({
@@ -165,7 +267,7 @@ export default function EaManagerPage() {
   });
 
   const parseMq5Mut = useMutation({
-    mutationFn: () => parseMq5File(mq5Path),
+    mutationFn: (path?: string) => parseMq5File(path ?? mq5Path),
     onSuccess: (res) => {
       setParams(res.parameters);
       setOk(`Fichier .mq5 : ${res.count} inputs détectés`);
@@ -294,7 +396,7 @@ export default function EaManagerPage() {
         messageIsError={messageIsError}
         onFolderPathChange={setFolderPath}
         onPreview={() => previewMut.mutate()}
-        onImport={() => folderMut.mutate()}
+        onImport={() => folderMut.mutate(undefined)}
         onRefreshAllMq5={() => refreshAllMq5Mut.mutate()}
         refreshAllPending={refreshAllMq5Mut.isPending}
       />
@@ -316,7 +418,16 @@ export default function EaManagerPage() {
           {folderPreview.items && folderPreview.items.length > 0 ? (
             <EaImportPreviewTable
               items={folderPreview.items}
+              selectedEaPaths={selectedEaPaths}
+              onToggle={toggleEaSelection}
+              onSelectAll={selectAllPreview}
+              onSelectOkOnly={selectOkPreviewOnly}
+              onImportSelected={() =>
+                folderMut.mutate({ eaPaths: Array.from(selectedEaPaths) })
+              }
+              importPending={folderMut.isPending}
               onSelectDiagnostics={setDiagnosticItem}
+              onUseForIndividualImport={prefillIndividualImport}
             />
           ) : (
             folderPreview.sample_ex5.length > 0 && (
@@ -335,7 +446,15 @@ export default function EaManagerPage() {
         </div>
       )}
 
-      <EaDiagnosticsPanel item={diagnosticItem} onClose={() => setDiagnosticItem(null)} />
+      <EaDiagnosticsPanel
+        item={diagnosticItem}
+        onClose={() => setDiagnosticItem(null)}
+        onUseForIndividualImport={prefillIndividualImport}
+        onParseMq5={(path) => {
+          setMq5Path(path);
+          parseMq5Mut.mutate(path);
+        }}
+      />
 
       {folderResult && (
         <div className="card">
@@ -448,7 +567,7 @@ export default function EaManagerPage() {
           <button type="button" onClick={() => parseSetMut.mutate()} disabled={!setPath}>
             Importer .set
           </button>
-          <button type="button" onClick={() => parseMq5Mut.mutate()} disabled={!mq5Path}>
+          <button type="button" onClick={() => parseMq5Mut.mutate(undefined)} disabled={!mq5Path}>
             Parser .mq5
           </button>
           <button
@@ -481,14 +600,24 @@ export default function EaManagerPage() {
       />
 
       <EaRegisteredList
-        strategies={strategies}
+        strategies={displayedStrategies}
+        archivedCount={archivedCount}
+        showArchived={showArchived}
+        onToggleShowArchived={() => setShowArchived((v) => !v)}
         activeId={activeId}
         onSelect={(id) => {
-          const s = strategies.find((x) => x.id === id);
+          const s = allStrategies.find((x) => x.id === id);
           if (s) void loadStrategy(s);
         }}
         onRefreshMq5={(id) => refreshMq5Mut.mutate({ id })}
+        onArchive={(id) => archiveMut.mutate(id)}
+        onRestore={(id) => restoreMut.mutate(id)}
+        onArchiveAll={() => archiveAllMut.mutate()}
         refreshPending={refreshMq5Mut.isPending}
+        archivePending={archiveMut.isPending || restoreMut.isPending}
+        archiveAllPending={archiveAllMut.isPending}
+        listMessage={listMessage}
+        listMessageIsError={listMessageIsError}
       />
     </div>
   );

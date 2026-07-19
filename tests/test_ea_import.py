@@ -278,3 +278,98 @@ def test_import_strategy_folder_updates_existing(tmp_path: Path, monkeypatch) ->
     out2 = ea_import.import_strategy_folder(str(experts))
     assert out2["updated"] == 1
     assert out2["imported"] == 0
+
+
+def test_archive_hides_strategy_from_list(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(ea_import, "REPO_ROOT", tmp_path)
+    sid = "hidden_ea"
+    ea_import.write_strategy_config(
+        sid,
+        {
+            "strategy": {"id": sid, "ea_name": "Hidden.ex5", "source": "imported"},
+            "parameters": [],
+        },
+    )
+    listed = ea_import.list_strategy_summaries()
+    assert any(s["id"] == sid for s in listed)
+
+    ea_import.archive_strategy(sid)
+    listed_active = ea_import.list_strategy_summaries(include_archived=False)
+    assert not any(s["id"] == sid for s in listed_active)
+
+    listed_all = ea_import.list_strategy_summaries(include_archived=True)
+    archived = next(s for s in listed_all if s["id"] == sid)
+    assert archived["archived"] is True
+    assert archived["archived_at"]
+
+
+def test_restore_strategy_makes_active_again(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(ea_import, "REPO_ROOT", tmp_path)
+    sid = "restore_me"
+    ea_import.write_strategy_config(
+        sid,
+        {
+            "strategy": {"id": sid, "ea_name": "Restore.ex5", "source": "imported"},
+            "parameters": [],
+        },
+    )
+    ea_import.archive_strategy(sid)
+    ea_import.restore_strategy(sid)
+    listed = ea_import.list_strategy_summaries()
+    row = next(s for s in listed if s["id"] == sid)
+    assert row["archived"] is False
+
+
+def test_import_strategy_folder_with_selection(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(ea_import, "REPO_ROOT", tmp_path)
+    experts = tmp_path / "Experts"
+    experts.mkdir()
+    ex_a = experts / "A.ex5"
+    ex_b = experts / "B.ex5"
+    ex_a.write_bytes(b"a")
+    ex_b.write_bytes(b"b")
+    (experts / "A.set").write_text("P=1||0||1||5||Y\n", encoding="utf-8")
+
+    out = ea_import.import_strategy_folder(
+        str(experts),
+        strategy_ids=["a"],
+    )
+    assert out["total_ex5"] == 1
+    assert out["imported"] == 1
+    assert (tmp_path / "strategies" / "a" / "config.yaml").is_file()
+    assert not (tmp_path / "strategies" / "b" / "config.yaml").is_file()
+
+    out_paths = ea_import.import_strategy_folder(
+        str(experts),
+        ea_paths=[str(ex_b)],
+    )
+    assert out_paths["total_ex5"] == 1
+    assert out_paths["imported"] == 1
+    assert (tmp_path / "strategies" / "b" / "config.yaml").is_file()
+
+
+def test_archive_all_active_strategies(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(ea_import, "REPO_ROOT", tmp_path)
+
+    def _write(sid: str, archived: bool = False) -> None:
+        strat: dict = {"id": sid, "ea_name": f"{sid}.ex5", "source": "imported"}
+        if archived:
+            strat["archived"] = True
+        ea_import.write_strategy_config(
+            sid,
+            {"strategy": strat, "parameters": []},
+        )
+
+    _write("ea_a")
+    _write("ea_b")
+    _write("ea_c")
+    _write("already_archived", archived=True)
+
+    out = ea_import.archive_all_active_strategies()
+    assert out["archived_count"] == 3
+    assert out["skipped_count"] == 1
+    assert out["failed"] == 0
+    assert len(ea_import.list_strategy_summaries()) == 0
+    all_rows = ea_import.list_strategy_summaries(include_archived=True)
+    assert len(all_rows) == 4
+    assert sum(1 for r in all_rows if r["archived"]) == 4

@@ -31,7 +31,7 @@ export default function NewTestPage() {
   const nav = useNavigate();
   const { data: strategies = [] } = useQuery({
     queryKey: ["strategies"],
-    queryFn: listStrategies,
+    queryFn: () => listStrategies(),
   });
   const [ea, setEa] = useState("");
   const [startDate, setStartDate] = useState("2024-01-01");

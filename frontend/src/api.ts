@@ -7,6 +7,10 @@ export type Strategy = {
   source?: string | null;
   param_count?: number;
   config_path?: string | null;
+  archived?: boolean;
+  archived_at?: string | null;
+  parse_warning?: string | null;
+  param_source?: string | null;
 };
 export type ParamOption = { value: string; label: string };
 
@@ -132,7 +136,27 @@ export async function fetchJson<T>(path: string, init?: RequestInit): Promise<T>
   return r.json() as Promise<T>;
 }
 
-export const listStrategies = () => fetchJson<Strategy[]>("/strategies");
+export const listStrategies = (includeArchived = false) =>
+  fetchJson<Strategy[]>(
+    `/strategies${includeArchived ? "?include_archived=true" : ""}`
+  );
+export const archiveStrategy = (eaId: string) =>
+  fetchJson<{ id: string; archived: boolean; archived_at?: string | null }>(
+    `/strategies/${encodeURIComponent(eaId)}/archive`,
+    { method: "POST" }
+  );
+export const restoreStrategy = (eaId: string) =>
+  fetchJson<{ id: string; archived: boolean; archived_at?: string | null }>(
+    `/strategies/${encodeURIComponent(eaId)}/restore`,
+    { method: "POST" }
+  );
+export const archiveAllActiveStrategies = () =>
+  fetchJson<{
+    archived_count: number;
+    skipped_count: number;
+    failed: number;
+    results: Array<{ id: string; status: string; archived_at?: string; error?: string }>;
+  }>("/strategies/archive-all-active", { method: "POST" });
 export const getStrategy = (ea: string) =>
   fetchJson<Record<string, unknown>>(`/strategies/${encodeURIComponent(ea)}`);
 export const getParams = (ea: string) => fetchJson<ParamRow[]>(`/strategies/${ea}/params`);
@@ -199,11 +223,20 @@ export const previewStrategyFolder = (folderPath: string, recursive = true) =>
     body: JSON.stringify({ folder_path: folderPath, recursive }),
   });
 
-export const importStrategyFolder = (folderPath: string, recursive = true) =>
+export const importStrategyFolder = (
+  folderPath: string,
+  recursive = true,
+  selection?: { strategyIds?: string[]; eaPaths?: string[] }
+) =>
   fetchJson<FolderImportResult>("/strategies/import-folder", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ folder_path: folderPath, recursive }),
+    body: JSON.stringify({
+      folder_path: folderPath,
+      recursive,
+      strategy_ids: selection?.strategyIds,
+      ea_paths: selection?.eaPaths,
+    }),
   });
 
 export const importStrategy = (body: Record<string, unknown>) =>

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Body, HTTPException
+from fastapi import APIRouter, Body, HTTPException, Query
 
 from autobacktests import ea_import
 from autobacktests.params import (
@@ -27,8 +27,34 @@ router = APIRouter(prefix="/strategies", tags=["strategies"])
 
 
 @router.get("", response_model=list[StrategySummary])
-def list_strategies() -> list[StrategySummary]:
-    return [StrategySummary(**row) for row in ea_import.list_strategy_summaries()]
+def list_strategies(
+    include_archived: bool = Query(default=False),
+) -> list[StrategySummary]:
+    return [
+        StrategySummary(**row)
+        for row in ea_import.list_strategy_summaries(include_archived=include_archived)
+    ]
+
+
+@router.post("/archive-all-active")
+def archive_all_active_strategies() -> dict[str, Any]:
+    return ea_import.archive_all_active_strategies()
+
+
+@router.post("/{ea_id}/archive")
+def archive_strategy(ea_id: str) -> dict[str, Any]:
+    try:
+        return ea_import.archive_strategy(ea_id)
+    except ConfigError as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+
+
+@router.post("/{ea_id}/restore")
+def restore_strategy(ea_id: str) -> dict[str, Any]:
+    try:
+        return ea_import.restore_strategy(ea_id)
+    except ConfigError as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
 
 
 @router.post("/preview-folder")
@@ -48,6 +74,8 @@ def import_strategy_folder(body: ImportFolderRequest) -> dict[str, Any]:
         return ea_import.import_strategy_folder(
             body.folder_path,
             recursive=body.recursive,
+            strategy_ids=body.strategy_ids,
+            ea_paths=body.ea_paths,
         )
     except ConfigError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
