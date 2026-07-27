@@ -127,6 +127,51 @@ def test_dispatch_once_concurrent_threads(tmp_tests_root: Path, monkeypatch) -> 
     assert len(calls) == 1
 
 
+def test_instance_lock_claim_is_atomic_across_threads(
+    tmp_tests_root: Path,
+    monkeypatch,
+) -> None:
+    gate = Barrier(2)
+    results: list[tuple[int, bool]] = []
+
+    def _claim(pid: int) -> None:
+        gate.wait()
+        try:
+            ab_status.acquire_lock("mt5_01", pid=pid)
+        except RuntimeError:
+            results.append((pid, False))
+        else:
+            results.append((pid, True))
+
+    monkeypatch.setattr("psutil.pid_exists", lambda pid: pid in {11111, 22222})
+    threads = [
+        Thread(target=_claim, args=(11111,)),
+        Thread(target=_claim, args=(22222,)),
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    winners = [pid for pid, acquired in results if acquired]
+    assert len(winners) == 1
+    assert ab_status._lock_path("mt5_01").read_text(encoding="utf-8") == str(winners[0])
+
+
+def test_dispatch_lock_refuses_second_process(
+    tmp_tests_root: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr("psutil.pid_exists", lambda pid: pid == 11111)
+
+    with ab_status.dispatch_lock(pid=11111) as first:
+        with ab_status.dispatch_lock(pid=22222) as second:
+            assert first is True
+            assert second is False
+
+    assert not ab_status._dispatch_lock_path().exists()
+
+
 def test_run_requeues_on_busy_lock(tmp_tests_root: Path, monkeypatch) -> None:
     from autobacktests import orchestrator as orch
 

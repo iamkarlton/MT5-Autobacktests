@@ -8,6 +8,16 @@ from typing import Any
 
 
 @dataclass
+class BaselineResult:
+    metrics: dict[str, Any]
+    report_path: Path
+    mt5_log: Path
+    model: str
+    params: dict[str, Any]
+    evidence: dict[str, Any]
+
+
+@dataclass
 class ScoredPass:
     params: dict[str, Any]
     metrics: dict[str, Any]

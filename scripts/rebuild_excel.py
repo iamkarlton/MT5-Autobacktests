@@ -34,7 +34,7 @@ def rebuild_excel(folder: Path) -> tuple[Path, Path]:
         scored,
         percent=float(config.get("top_pct", 1.0)),
         max_n=int(config.get("max_tick_candidates", 10)),
-        fallback_if_empty=bool(config.get("fallback_if_empty", True)),
+        fallback_if_empty=bool(config.get("fallback_if_empty", False)),
     )
 
     filters_cfg = _safe_cfg(load_filters_config, "filters")

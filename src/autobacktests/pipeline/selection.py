@@ -116,7 +116,7 @@ def select_top_for_tick(
     *,
     percent: float,
     max_n: int,
-    fallback_if_empty: bool = True,
+    fallback_if_empty: bool = False,
 ) -> list[dict[str, Any]]:
     """Top X% by final_score (filtered), capped to max_n."""
     as_dicts = [
@@ -226,7 +226,7 @@ def select_top_for_wfa_from_screening(
     *,
     percent: float,
     max_n: int,
-    fallback_if_empty: bool = True,
+    fallback_if_empty: bool = False,
 ) -> list[dict[str, Any]]:
     """Top screening passes -> WFA candidates without tick validation leg."""
     top = select_top_for_tick(

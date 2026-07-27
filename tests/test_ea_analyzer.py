@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 
 import pytest
@@ -9,6 +10,16 @@ import pytest
 from autobacktests import ea_analyzer, ea_import
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "mql5"
+
+
+def test_file_hash_uses_full_sha256(tmp_path: Path) -> None:
+    source = tmp_path / "Robot.mq5"
+    source.write_bytes(b"input int Period = 20;\n")
+
+    digest = ea_analyzer._file_hash(source)
+
+    assert digest == hashlib.sha256(source.read_bytes()).hexdigest()
+    assert len(digest or "") == 64
 
 
 def test_analyze_mq5_groups_and_includes() -> None:

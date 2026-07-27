@@ -60,8 +60,12 @@ Optional overrides:
 
 - `wfa_pct`, `mt5_instance_id`, `mt5_timeout_seconds`
 - `screening_model`, `validation_model`, `wfa_train_model`
+- `baseline_min_trades` (default 1, minimum 1) — mandatory fixed-parameter
+  `every_tick_real` gate before any optimization
 - `min_tick_survivors` (default 1)
-- `fallback_if_empty` (default true) — keep best OHLC passes when filters reject all
+- `fallback_if_empty` (default false) — explicit research-only override that keeps
+  the best OHLC passes when filters reject all; fallback candidates are never
+  considered valid by default
 
 ## Tests
 

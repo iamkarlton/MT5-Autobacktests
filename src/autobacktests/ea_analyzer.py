@@ -43,7 +43,7 @@ def _file_hash(path: Path | None) -> str | None:
         return None
     h = hashlib.sha256()
     h.update(path.read_bytes())
-    return h.hexdigest()[:16]
+    return h.hexdigest()
 
 
 def _resolve_includes(

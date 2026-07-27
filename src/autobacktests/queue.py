@@ -14,7 +14,7 @@ from utils.exceptions import ConfigError
 
 from autobacktests.folder import TESTS_ROOT, list_tests, read_config, resolve_test_folder
 from autobacktests.orchestrator import spawn_runner
-from autobacktests.status import is_instance_locked, read_status, write_status
+from autobacktests.status import dispatch_lock, is_instance_locked, read_status, write_status
 
 _dispatch_lock = threading.Lock()
 _TERMINAL_PHASES = frozenset({"done", "cancelled", "failed"})
@@ -137,38 +137,43 @@ def assign_instance_to_run(folder: Path, instance_id: str) -> None:
 def dispatch_once() -> list[str]:
     """Start at most one queued test per free enabled MT5 instance."""
     with _dispatch_lock:
-        started: list[str] = []
-        for inst in enabled_instances():
-            iid = str(inst.get("id") or "")
-            if not iid:
-                continue
-            locked, _ = is_instance_locked(iid)
-            if locked:
-                continue
-            pending = list_queued_runs()
-            run = select_next_dispatchable_run(pending)
-            if not run:
-                break
-            folder = Path(run["folder"])
-            assign_instance_to_run(folder, iid)
-            write_status(
-                folder,
-                phase="dispatching",
-                progress_pct=0,
-                phase_detail=f"spawning on {iid}",
-                error=None,
-                mt5_instance_id=iid,
-            )
-            pid = spawn_runner(folder)
-            write_status(
-                folder,
-                phase="dispatching",
-                spawn_pid=pid,
-                phase_detail=f"dispatched to {iid} (pid={pid})",
-                mt5_instance_id=iid,
-            )
-            started.append(folder.name)
-        return started
+        with dispatch_lock() as acquired:
+            if not acquired:
+                # Another process won the dispatcher claim and will process
+                # the same shared queue.
+                return []
+            started: list[str] = []
+            for inst in enabled_instances():
+                iid = str(inst.get("id") or "")
+                if not iid:
+                    continue
+                locked, _ = is_instance_locked(iid)
+                if locked:
+                    continue
+                pending = list_queued_runs()
+                run = select_next_dispatchable_run(pending)
+                if not run:
+                    break
+                folder = Path(run["folder"])
+                assign_instance_to_run(folder, iid)
+                write_status(
+                    folder,
+                    phase="dispatching",
+                    progress_pct=0,
+                    phase_detail=f"spawning on {iid}",
+                    error=None,
+                    mt5_instance_id=iid,
+                )
+                pid = spawn_runner(folder)
+                write_status(
+                    folder,
+                    phase="dispatching",
+                    spawn_pid=pid,
+                    phase_detail=f"dispatched to {iid} (pid={pid})",
+                    mt5_instance_id=iid,
+                )
+                started.append(folder.name)
+            return started
 
 
 def enqueue_test(folder: Path) -> None:

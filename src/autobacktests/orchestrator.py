@@ -22,6 +22,7 @@ from autobacktests.pipeline import (
     pick_best_overall,
     pick_best_robust,
     rank_wfa_candidates,
+    run_baseline_phase,
     run_ohlc_phase,
     run_tick_validation,
     run_wfa_phase,
@@ -99,8 +100,17 @@ def _pick_mt5_instance(config: dict) -> tuple[Path, str]:
     ]
     if wanted_id:
         matched = [i for i in enabled if i.get("id") == wanted_id]
-        if matched:
-            enabled = matched
+        if not matched:
+            available = sorted(
+                str(i.get("id"))
+                for i in enabled
+                if i.get("id")
+            )
+            raise MT5ResearchError(
+                f"requested MT5 instance {wanted_id!r} is not enabled or declared; "
+                f"enabled instances: {available}"
+            )
+        enabled = matched
 
     for inst in enabled:
         path = inst.get("path")
@@ -264,6 +274,26 @@ def _finalize_run(
             outcome = "error"
 
     try:
+        from autobacktests.provenance import finalize_provenance
+
+        provenance_path = finalize_provenance(
+            folder,
+            outcome=outcome,
+            error=fatal_error,
+        )
+        if provenance_path is not None:
+            append_log(folder, f"[provenance] finalized at {provenance_path.name}")
+    except Exception as e:  # noqa: BLE001
+        log.exception("provenance finalization failed")
+        _record_warning(
+            folder,
+            warnings,
+            f"Provenance finalization failed: {type(e).__name__}: {e}",
+        )
+        fatal_error = fatal_error or f"Provenance finalization failed: {e}"
+        outcome = "error"
+
+    try:
         from autobacktests.research_store import build_research_bundle
 
         bundle_path = build_research_bundle(folder)
@@ -309,6 +339,21 @@ def run_one_test(folder: Path) -> int:
         return 2
 
     config = read_config(folder)
+    try:
+        from autobacktests.provenance import initialize_provenance
+
+        initialize_provenance(folder, config)
+    except Exception as e:  # noqa: BLE001
+        err = f"Provenance initialization failed: {type(e).__name__}: {e}"
+        write_status(
+            folder,
+            phase="failed",
+            progress_pct=0,
+            phase_detail="provenance initialization failed",
+            error=err,
+        )
+        append_log(folder, f"[provenance] {err}")
+        return 3
     screening_override = effective_screening_model(config)
     if screening_override:
         config = {**config, "screening_model": screening_override}
@@ -397,10 +442,10 @@ def run_one_test(folder: Path) -> int:
     clear_cancel(folder)
     write_status(
         folder,
-        phase="ohlc_opti",
+        phase="baseline",
         pid=os.getpid(),
         progress_pct=0,
-        phase_detail="initializing",
+        phase_detail="initializing mandatory baseline",
         error=None,
         mt5_instance_id=instance_id,
     )
@@ -414,7 +459,8 @@ def run_one_test(folder: Path) -> int:
             summarize_ohlc_passes,
         )
 
-        strategy_cfg = load_yaml(_resolve_strategy_cfg_path(config["ea"]))
+        strategy_cfg_path = _resolve_strategy_cfg_path(config["ea"])
+        strategy_cfg = load_yaml(strategy_cfg_path)
         overrides = config.get("param_overrides")
         strategy_cfg = apply_test_params_to_strategy(strategy_cfg, config["ea"], overrides)
         param_count = len(strategy_cfg.get("parameters") or [])
@@ -433,6 +479,39 @@ def run_one_test(folder: Path) -> int:
         append_log(folder, f"[init] MT5 instance {instance_id}: {instance_path}")
         append_log(folder, f"[init] MT5 timeout: {timeout}s")
 
+        from autobacktests.provenance import (
+            record_baseline,
+            record_baseline_failure,
+            record_execution_context,
+        )
+
+        record_execution_context(
+            folder,
+            strategy_config_path=strategy_cfg_path,
+            strategy_cfg=strategy_cfg,
+            instance_path=instance_path,
+            instance_id=instance_id,
+        )
+        check_cancel(folder)
+        write_status(
+            folder,
+            phase="baseline",
+            progress_pct=2,
+            phase_detail="running fixed parameters on 100% real ticks",
+        )
+        try:
+            baseline_result = run_baseline_phase(
+                folder,
+                config,
+                strategy_cfg=strategy_cfg,
+                instance_path=instance_path,
+                timeout=timeout,
+            )
+            record_baseline(folder, baseline_result)
+        except Exception as baseline_error:
+            record_baseline_failure(folder, baseline_error)
+            raise
+
         wfa_cfg = effective_wfa_config(config)
         fits, info = check_wfa_window_fits(
             config["start_date"], config["end_date"], wfa_cfg=wfa_cfg,
@@ -450,7 +529,7 @@ def run_one_test(folder: Path) -> int:
         write_status(
             folder,
             phase="ohlc_opti",
-            progress_pct=5,
+            progress_pct=12,
             phase_detail="running genetic optimization",
         )
         append_log(
@@ -479,7 +558,7 @@ def run_one_test(folder: Path) -> int:
 
         if ohlc_result is not None:
             ohlc_summary = summarize_ohlc_passes(ohlc_result.passes)
-            fallback_if_empty = bool(config.get("fallback_if_empty", True))
+            fallback_if_empty = bool(config.get("fallback_if_empty", False))
             append_log(
                 folder,
                 f"[select] OHLC passes: {ohlc_summary['total_passes']} total, "
@@ -733,7 +812,7 @@ def retry_test(folder: Path) -> int:
                 entry.unlink()
             except OSError:
                 pass
-    for sub in ("ohlc", "tick", "wfa"):
+    for sub in ("baseline", "ohlc", "tick", "wfa"):
         (folder / sub).mkdir(exist_ok=True)
     return spawn_runner(folder)
 

@@ -55,10 +55,11 @@ class CreateTestRequest(BaseModel):
     wfa_test_days: int | None = Field(default=None, gt=0)
     max_tick_candidates: int = 10
     max_wfa_candidates: int = 10
+    baseline_min_trades: int = Field(default=1, ge=1)
     param_overrides: list[dict[str, Any]] | None = None
     mt5_instance_id: str | None = None
     mt5_timeout_seconds: int | None = Field(default=None, gt=0)
-    fallback_if_empty: bool = True
+    fallback_if_empty: bool = False
     dispatch: bool = True
     # fast_ohlc = 1_min_ohlc opti -> tick validation -> WFA (default)
     # tick_real_direct = every_tick_real opti -> WFA (skip tick validation)
@@ -83,10 +84,11 @@ class CreateBatchTestRequest(BaseModel):
     wfa_test_days: int | None = Field(default=None, gt=0)
     max_tick_candidates: int = 10
     max_wfa_candidates: int = 10
+    baseline_min_trades: int = Field(default=1, ge=1)
     param_overrides: list[dict[str, Any]] | None = None
     mt5_instance_id: str | None = None
     mt5_timeout_seconds: int | None = Field(default=None, gt=0)
-    fallback_if_empty: bool = True
+    fallback_if_empty: bool = False
     dispatch: bool = True
     pipeline_mode: str = "fast_ohlc"
     screening_model: str | None = None

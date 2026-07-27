@@ -47,6 +47,7 @@ _TERMINAL_EXE_NAMES: tuple[str, ...] = ("terminal64.exe", "terminal.exe")
 _KILL_GRACE_SECONDS = 5
 _FORCE_KILL_GRACE_SECONDS = 2
 _POST_TIMEOUT_DRAIN_SECONDS = 10
+_POST_EXIT_RELAUNCH_GRACE_SECONDS = 30
 
 
 # region agent log
@@ -85,6 +86,7 @@ class MT5RunResult:
     started_at: str | None = None
     finished_at: str | None = None
     duration_seconds: float | None = None
+    timed_out: bool = False
     stdout: str = ""
     stderr: str = ""
     error_message: str | None = None
@@ -266,44 +268,6 @@ def _recover_report(
 
     found: Path | None = next((p for p in candidates if p.is_file()), None)
 
-    # Last-resort fallback: any *.htm[l] / *.xml under the instance,
-    # written in the last 5 minutes. Catches builds that pick yet another
-    # directory we haven't enumerated above.
-    if found is None:
-        import time as _t
-        cutoff = _t.time() - 300
-        search_dirs: list[Path] = [parent]
-        if instance is not None:
-            search_dirs.extend([
-                instance,                                          # root
-                instance / "MQL5" / "Profiles" / "Tester",
-                instance / "MQL5" / "Files",
-                instance / "Tester" / "cache" / "reports",
-                instance / "Tester" / "Reports",
-                instance / "Reports",
-            ])
-        recent: list[Path] = []
-        for d in search_dirs:
-            if not d.is_dir():
-                continue
-            for pat in ("*.html", "*.htm", "*.xml"):
-                recent.extend(
-                    p for p in d.glob(pat)
-                    if p.is_file() and p.stat().st_mtime >= cutoff
-                )
-        # Also catch the .html.xml weirdness.
-        if instance is not None and instance.is_dir():
-            recent.extend(
-                p for p in instance.glob("*.html.xml")
-                if p.is_file() and p.stat().st_mtime >= cutoff
-            )
-        if recent:
-            found = max(recent, key=lambda p: p.stat().st_mtime)
-            log.warning(
-                "report not at expected name; using most recent %s instead",
-                found,
-            )
-
     if found is None:
         log.warning(
             "no report found in any candidate location; expected %s",
@@ -378,6 +342,38 @@ def _write_run_log(
         stderr or "(empty)",
     ]
     p.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def _wait_for_delayed_terminal(
+    instance: Path,
+    *,
+    exclude_pid: int | None,
+    deadline: float,
+    report_paths: Sequence[Path] = (),
+) -> psutil.Process | None:
+    """Wait briefly for MT5's updater/bootstrapper to relaunch the terminal.
+
+    Some MT5 builds return exit code 0 from the process started by the runner,
+    then create a second ``terminal64.exe`` several seconds later. The staged
+    config must remain available until that second process has consumed it.
+    """
+    grace_deadline = min(
+        deadline,
+        time.monotonic() + _POST_EXIT_RELAUNCH_GRACE_SECONDS,
+    )
+    while time.monotonic() < grace_deadline:
+        if any(path.is_file() for path in report_paths):
+            return None
+        for candidate in psutil.process_iter(["pid", "name", "exe"]):
+            try:
+                if candidate.pid == exclude_pid:
+                    continue
+                if _instance_matches(candidate.info, instance):
+                    return candidate
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                continue
+        time.sleep(0.1)
+    return None
 
 
 # --- Public API: run --------------------------------------------------------
@@ -456,6 +452,38 @@ def run_mt5_batch(
             stdout = _decode(out_b)
             stderr = _decode(err_b)
             return_code = proc.returncode
+            if (
+                return_code == 0
+                and original_report is not None
+                and not original_report.is_file()
+                and not fallback_report.is_file()
+            ):
+                deadline = t0 + float(timeout_seconds)
+                relaunched = _wait_for_delayed_terminal(
+                    instance,
+                    exclude_pid=getattr(proc, "pid", None),
+                    deadline=deadline,
+                    report_paths=(fallback_report, original_report),
+                )
+                if relaunched is not None:
+                    remaining = max(0.01, deadline - time.monotonic())
+                    log.warning(
+                        "MT5 relaunched after bootstrap exit; waiting for pid=%s "
+                        "(remaining timeout %.2fs)",
+                        relaunched.pid,
+                        remaining,
+                    )
+                    try:
+                        return_code = relaunched.wait(timeout=remaining)
+                    except psutil.TimeoutExpired:
+                        timed_out = True
+                        try:
+                            kill_mt5_process(mt5_instance_path=instance)
+                        except Exception:  # noqa: BLE001
+                            log.exception(
+                                "kill_mt5_process after delayed relaunch timeout failed"
+                            )
+                        error = f"timeout after {timeout_seconds}s"
         except subprocess.TimeoutExpired:
             timed_out = True
             opt_cache_rows: list[dict] = []
@@ -550,6 +578,7 @@ def run_mt5_batch(
         started_at=started_at,
         finished_at=finished_at,
         duration_seconds=duration,
+        timed_out=timed_out,
         stdout=stdout,
         stderr=stderr,
         error_message=error,
@@ -594,9 +623,11 @@ def _instance_matches(info: dict, instance_path: Path | None) -> bool:
         inst_resolved = instance_path.resolve()
     except (OSError, ValueError):
         return False
-    # Windows is case-insensitive; lower() comparison is the simplest check
-    # that doesn't drag in os.path.samefile (which fails on missing exes).
-    return str(exe_resolved).lower().startswith(str(inst_resolved).lower())
+    try:
+        exe_resolved.relative_to(inst_resolved)
+    except ValueError:
+        return False
+    return True
 
 
 def is_mt5_process_running(mt5_instance_path: str | Path | None = None) -> bool:

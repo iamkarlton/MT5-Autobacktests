@@ -134,6 +134,7 @@ def test_mt5runresult_defaults() -> None:
     r = MT5RunResult(success=True)
     assert r.success is True
     assert r.return_code is None
+    assert r.timed_out is False
     assert r.stdout == ""
     assert r.error_message is None
 
@@ -211,6 +212,68 @@ def test_successful_run(fake_instance: Path, fake_ini: Path, spy_spawn) -> None:
     assert fake_ini.is_file()
 
 
+def test_waits_for_delayed_terminal_before_cleaning_staged_config(
+    tmp_path: Path,
+    fake_instance: Path,
+    spy_spawn,
+    monkeypatch,
+) -> None:
+    report = tmp_path / "report.html"
+    ini = tmp_path / "delayed.ini"
+    ini.write_text(
+        f"[Tester]\nReport={report}\n",
+        encoding="utf-16",
+    )
+    captured = spy_spawn(FakePopen(returncode=0))
+    waited: dict[str, bool] = {}
+
+    class _DelayedTerminal:
+        pid = 12345
+
+        def wait(self, timeout=None):
+            staged_name = captured["cmd"][2][len("/config:"):]
+            staged_path = Path(captured["cwd"]) / staged_name
+            waited["staged_present"] = staged_path.is_file()
+            report.write_text("<html>done</html>", encoding="utf-8")
+            return 0
+
+    monkeypatch.setattr(
+        launcher,
+        "_wait_for_delayed_terminal",
+        lambda *args, **kwargs: _DelayedTerminal(),
+    )
+
+    result = run_mt5_batch(fake_instance, ini, timeout_seconds=10)
+
+    assert result.success is True
+    assert waited["staged_present"] is True
+    staged_name = captured["cmd"][2][len("/config:"):]
+    assert not (Path(captured["cwd"]) / staged_name).exists()
+
+
+def test_delayed_terminal_wait_stops_when_report_appears(
+    fake_instance: Path,
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    report = tmp_path / "report.html"
+    report.write_text("<html>done</html>", encoding="utf-8")
+
+    def _unexpected_process_scan(*args, **kwargs):
+        raise AssertionError("process scan must stop once the report exists")
+
+    monkeypatch.setattr(psutil, "process_iter", _unexpected_process_scan)
+
+    relaunched = launcher._wait_for_delayed_terminal(
+        fake_instance,
+        exclude_pid=9999,
+        deadline=float("inf"),
+        report_paths=(report,),
+    )
+
+    assert relaunched is None
+
+
 def test_command_handles_paths_with_spaces(tmp_path: Path, spy_spawn) -> None:
     inst = tmp_path / "MT5 with space"
     inst.mkdir()
@@ -243,6 +306,7 @@ def test_timeout_kills_and_returns_failure(
     monkeypatch.setattr(launcher, "kill_mt5_process", lambda **_: 0)
     result = run_mt5_batch(fake_instance, fake_ini, timeout_seconds=1)
     assert result.success is False
+    assert result.timed_out is True
     assert "timeout after 1s" in (result.error_message or "")
     assert fake.killed is True
 
@@ -345,6 +409,24 @@ def test_is_mt5_process_running_filters_by_instance(
     )
     assert is_mt5_process_running(inst_a) is False
     assert is_mt5_process_running(inst_b) is True
+
+
+def test_is_mt5_process_running_rejects_prefix_collision(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    requested = tmp_path / "mt5_01"
+    requested.mkdir()
+    sibling = tmp_path / "mt5_01_old"
+    sibling.mkdir()
+    sibling_exe = sibling / "terminal64.exe"
+    sibling_exe.write_bytes(b"x")
+    _patch_proc_iter(
+        monkeypatch,
+        [FakeProc(1, "terminal64.exe", str(sibling_exe))],
+    )
+
+    assert is_mt5_process_running(requested) is False
 
 
 def test_kill_mt5_process_terminates_matches(monkeypatch) -> None:
@@ -565,15 +647,14 @@ def test_recover_report_finds_xml_in_instance_root(tmp_path: Path) -> None:
     assert dest.is_file()
 
 
-def test_recover_report_falls_back_to_recent_html(tmp_path: Path) -> None:
-    """If MT5 wrote the file under a totally different name, recover the most
-    recent .htm[l] in MQL5/Files as a last resort."""
+def test_recover_report_does_not_claim_unrelated_recent_html(tmp_path: Path) -> None:
+    """A report from another run must never be attributed by recency alone."""
     from mt5.launcher import _recover_report
     files_dir = tmp_path / "MQL5" / "Files"
     files_dir.mkdir(parents=True)
-    # Different name than expected
-    (files_dir / "Strategy Tester Report.htm").write_text("<html>x</html>",
-                                                           encoding="utf-8")
+    unrelated = files_dir / "Strategy Tester Report.htm"
+    unrelated.write_text("<html>x</html>", encoding="utf-8")
     dest = tmp_path / "out" / "report.html"
     _recover_report(files_dir / "mt5re_unknown.html", dest)
-    assert dest.is_file()
+    assert not dest.exists()
+    assert unrelated.is_file()
