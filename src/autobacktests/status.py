@@ -7,9 +7,10 @@ import os
 import tempfile
 import threading
 import time
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 import psutil
 
@@ -21,13 +22,18 @@ LOCK_FILE = TESTS_ROOT / ".running.lock"
 
 _TERMINAL_PHASES = frozenset({"done", "failed", "cancelled"})
 _ACTIVE_PHASES = frozenset({
-    "queued", "dispatching", "ohlc_opti", "selection", "tick_validation", "wfa", "excel",
+    "queued", "dispatching", "baseline", "ohlc_opti", "selection",
+    "tick_validation", "wfa", "excel",
 })
 
 
 def _lock_path(instance_id: str) -> Path:
     safe = "".join(c if c.isalnum() or c in "-_" else "_" for c in instance_id)
     return LOCKS_DIR / f"{safe}.lock"
+
+
+def _dispatch_lock_path() -> Path:
+    return TESTS_ROOT / ".dispatch.lock"
 
 
 _status_write_locks: dict[str, threading.Lock] = {}
@@ -161,6 +167,77 @@ def is_instance_locked(instance_id: str) -> tuple[bool, int | None]:
     return alive, pid
 
 
+def _pid_is_alive(pid: int | None) -> bool:
+    if pid is None:
+        return False
+    try:
+        return psutil.pid_exists(pid)
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _try_acquire_pid_lock(
+    lock_file: Path,
+    pid: int,
+    *,
+    retries: int = 4,
+) -> tuple[bool, int | None]:
+    """Claim ``lock_file`` atomically across processes."""
+    lock_file.parent.mkdir(parents=True, exist_ok=True)
+    for attempt in range(retries):
+        try:
+            fd = os.open(
+                lock_file,
+                os.O_CREAT | os.O_EXCL | os.O_WRONLY,
+                0o600,
+            )
+        except FileExistsError:
+            holder = _read_lock_pid(lock_file)
+            if _pid_is_alive(holder):
+                return False, holder
+
+            # A competing process may have created the file but not written
+            # its PID yet. Give that short window time to close before
+            # treating a malformed lock as stale.
+            if holder is None:
+                try:
+                    age = time.time() - lock_file.stat().st_mtime
+                except OSError:
+                    age = 0.0
+                if age < 1.0 and attempt < retries - 1:
+                    time.sleep(0.02 * (attempt + 1))
+                    continue
+
+            # Re-read immediately before removal so a live replacement is not
+            # knowingly removed during stale-lock recovery.
+            current_holder = _read_lock_pid(lock_file)
+            if current_holder != holder or _pid_is_alive(current_holder):
+                continue
+            try:
+                lock_file.unlink()
+            except FileNotFoundError:
+                pass
+            except OSError:
+                return False, current_holder
+            continue
+
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+                f.write(str(pid))
+                f.flush()
+                os.fsync(f.fileno())
+        except Exception:
+            try:
+                lock_file.unlink()
+            except OSError:
+                pass
+            raise
+        return True, pid
+
+    holder = _read_lock_pid(lock_file)
+    return False, holder
+
+
 def is_locked_by_alive_process(instance_id: str | None = None) -> tuple[bool, int | None]:
     """Check lock for one instance, or any instance if instance_id is None."""
     if instance_id:
@@ -185,6 +262,7 @@ def is_locked_by_alive_process(instance_id: str | None = None) -> tuple[bool, in
 _PHASE_LABELS: dict[str, str] = {
     "queued": "queued",
     "dispatching": "dispatching",
+    "baseline": "mandatory real-tick baseline",
     "ohlc_opti": "OHLC genetic optimization",
     "selection": "selection",
     "tick_validation": "tick validation",
@@ -195,8 +273,8 @@ _PHASE_LABELS: dict[str, str] = {
 
 def acquire_lock(instance_id: str, pid: int | None = None) -> None:
     pid = pid if pid is not None else os.getpid()
-    locked, holder = is_instance_locked(instance_id)
-    if locked:
+    acquired, holder = _try_acquire_pid_lock(_lock_path(instance_id), pid)
+    if not acquired:
         active = active_test_folder(instance_id)
         active_run = active.name if active else None
         active_phase = None
@@ -220,7 +298,6 @@ def acquire_lock(instance_id: str, pid: int | None = None) -> None:
             "or leave your run queued."
         )
         raise RuntimeError(" ".join(parts))
-    _atomic_write_text(_lock_path(instance_id), str(pid))
 
 
 def release_lock(instance_id: str, pid: int | None = None) -> None:
@@ -233,6 +310,26 @@ def release_lock(instance_id: str, pid: int | None = None) -> None:
         lock_file.unlink()
     except OSError:
         pass
+
+
+@contextmanager
+def dispatch_lock(pid: int | None = None) -> Iterator[bool]:
+    """Serialize queue dispatchers across API and scheduler processes."""
+    pid = pid if pid is not None else os.getpid()
+    lock_file = _dispatch_lock_path()
+    acquired, _ = _try_acquire_pid_lock(lock_file, pid)
+    if not acquired:
+        yield False
+        return
+    try:
+        yield True
+    finally:
+        held = _read_lock_pid(lock_file)
+        if held == pid:
+            try:
+                lock_file.unlink()
+            except OSError:
+                pass
 
 
 def request_cancel(folder: Path) -> None:

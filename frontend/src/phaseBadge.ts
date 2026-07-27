@@ -6,6 +6,7 @@ export function phaseBadgeClass(phase: string | null | undefined): string {
   if (p === "dispatching") return "badge badge-queued";
   if (p === "failed" || p === "cancelled") return "badge badge-failed";
   if (p === "done" || p === "excel" || p === "completed") return "badge badge-completed";
+  if (p === "baseline") return "badge badge-tick_validation";
   if (p.includes("tick")) return "badge badge-tick_validation";
   if (p.includes("wfa")) return "badge badge-wfa";
   if (p.includes("ohlc") || p === "selection") return "badge badge-ohlc_opti";
@@ -33,6 +34,7 @@ export function phaseLabel(phase: string | null | undefined): string {
   const map: Record<string, string> = {
     queued: "En file",
     dispatching: "Lancement…",
+    baseline: "Baseline ticks réels",
     ohlc_opti: "Optimisation OHLC",
     selection: "Sélection",
     tick_validation: "Validation tick",

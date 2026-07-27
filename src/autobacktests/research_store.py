@@ -308,6 +308,7 @@ def build_research_bundle(folder: Path) -> Path:
         params_rows.extend(_params_long(cid, params, phase="wfa", optimized_names=opt_names))
 
     diagnostics = _build_diagnostics(folder, report_data)
+    provenance = _read_json(folder / "provenance.json") or {}
 
     run_summary = {
         "run_id": run_id,
@@ -341,6 +342,7 @@ def build_research_bundle(folder: Path) -> Path:
     }
     _write_json(data_dir / "run_summary.json", run_summary)
     _write_json(data_dir / "diagnostics.json", diagnostics)
+    _write_json(data_dir / "provenance.json", provenance)
     _write_jsonl(data_dir / "ohlc_passes.jsonl", ohlc_rows)
     _write_jsonl(data_dir / "tick_candidates.jsonl", tick_rows)
     _write_jsonl(data_dir / "wfa_cycles.jsonl", wfa_cycles)
@@ -351,6 +353,7 @@ def build_research_bundle(folder: Path) -> Path:
     files_written["wfa_cycles.jsonl"] = len(wfa_cycles)
     files_written["candidates.jsonl"] = len(candidate_rows)
     files_written["params.jsonl"] = len(params_rows)
+    files_written["provenance.json"] = provenance
 
     manifest = {
         "version": BUNDLE_VERSION,
@@ -359,6 +362,7 @@ def build_research_bundle(folder: Path) -> Path:
         "files": {
             "run_summary.json": {"format": "json", "records": 1},
             "diagnostics.json": {"format": "json", "records": 1},
+            "provenance.json": {"format": "json", "records": 1},
             "ohlc_passes.jsonl": {"format": "jsonl", "records": len(ohlc_rows)},
             "tick_candidates.jsonl": {"format": "jsonl", "records": len(tick_rows)},
             "wfa_cycles.jsonl": {"format": "jsonl", "records": len(wfa_cycles)},

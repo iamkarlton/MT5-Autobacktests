@@ -9,4 +9,4 @@ for /f "tokens=5" %%a in ('netstat -ano ^| findstr ":%API_PORT% " ^| findstr LIS
   taskkill /F /PID %%a >nul 2>&1
 )
 
-"%ROOT%\.venv\Scripts\python.exe" -m uvicorn autobacktests_api.main:app --host 0.0.0.0 --port %API_PORT%
+"%ROOT%\.venv\Scripts\python.exe" -m uvicorn autobacktests_api.main:app --host 127.0.0.1 --port %API_PORT%

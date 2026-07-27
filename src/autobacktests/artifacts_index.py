@@ -30,6 +30,10 @@ def list_run_artifacts(folder: Path) -> list[dict[str, Any]]:
 
     add("results.xlsx", "Export Excel complet", "download")
     add("results.pptx", "Présentation PPTX", "download")
+    add("provenance.json", "Manifeste de provenance", "download")
+    add("baseline/summary.json", "Résumé de la baseline", "download")
+    add("baseline/report.html", "Rapport MT5 — baseline ticks réels", "html")
+    add("baseline/params.set", "Paramètres fixes — baseline", "download")
     add("ohlc/params.set", "Paramètres OHLC (.set)", "download")
     add("analytics.json", "Données analytics (JSON)", "download")
     add("report.json", "Rapport structuré (JSON)", "download")

@@ -55,6 +55,54 @@ def _minimal_config() -> dict:
     }
 
 
+def _install_fake_baseline(monkeypatch) -> None:
+    """Stub the mandatory baseline while preserving its on-disk contract."""
+    from autobacktests.models import BaselineResult
+
+    def _fake_baseline(folder, config, **kwargs):
+        baseline_dir = Path(folder) / "baseline"
+        baseline_dir.mkdir(parents=True, exist_ok=True)
+        report = baseline_dir / "report.html"
+        report.write_text("<html>100% real ticks</html>", encoding="utf-8")
+        log_path = baseline_dir / "mt5.log"
+        log_path.write_text("baseline ok\n", encoding="utf-8")
+        metrics = {
+            "net_profit": 10,
+            "trades": 10,
+            "raw_metrics": {"History Quality": "100% real ticks"},
+        }
+        evidence = {
+            "history_quality": "100% real ticks",
+            "broker": None,
+            "symbol": config.get("symbol"),
+            "period": config.get("timeframe"),
+            "trades": 10,
+            "minimum_trades": int(config.get("baseline_min_trades", 1)),
+            "gate_passed": True,
+        }
+        (baseline_dir / "summary.json").write_text(
+            json.dumps({
+                "status": "passed",
+                "model": "every_tick_real",
+                "optimization": False,
+                "params": {},
+                "evidence": evidence,
+                "metrics": metrics,
+            }),
+            encoding="utf-8",
+        )
+        return BaselineResult(
+            metrics=metrics,
+            report_path=report,
+            mt5_log=log_path,
+            model="every_tick_real",
+            params={},
+            evidence=evidence,
+        )
+
+    monkeypatch.setattr(orchestrator_mod, "run_baseline_phase", _fake_baseline)
+
+
 def test_build_run_id_is_slug_safe() -> None:
     rid = ab_folder.build_run_id(
         "1_ea_vwaprvoltrend", "EUR USD!", "M15",
@@ -93,11 +141,14 @@ def test_new_test_folder_writes_config(tmp_tests_root: Path) -> None:
     folder = ab_folder.new_test_folder(_minimal_config())
     assert folder.is_dir()
     assert (folder / "config.json").is_file()
+    assert (folder / "baseline").is_dir()
     assert (folder / "ohlc").is_dir()
     assert (folder / "tick").is_dir()
     assert (folder / "wfa").is_dir()
     cfg = json.loads((folder / "config.json").read_text(encoding="utf-8"))
     assert cfg["ea"] == "1_ea_vwaprvoltrend"
+    assert cfg["baseline_min_trades"] == 1
+    assert cfg["fallback_if_empty"] is False
     assert "run_id" in cfg
     assert "created_at" in cfg
 
@@ -261,6 +312,40 @@ def test_select_top_for_tick_drops_failed_filters() -> None:
     out = pipeline_selection.select_top_for_tick(scored, percent=100, max_n=10)
     assert len(out) == 2
     assert out[0]["final_score"] == 0.8
+
+
+def test_select_top_for_tick_defaults_to_no_fallback() -> None:
+    scored = [
+        {"final_score": 0.9, "passed_filters": 0, "metrics": {}, "params": {}},
+    ]
+    assert pipeline_selection.select_top_for_tick(
+        scored,
+        percent=100,
+        max_n=10,
+    ) == []
+
+
+def test_pick_mt5_instance_rejects_unknown_requested_id(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    from utils.exceptions import MT5ResearchError
+
+    enabled_path = tmp_path / "mt5_01"
+    enabled_path.mkdir()
+    monkeypatch.setattr(
+        orchestrator_mod,
+        "load_mt5_instances_config",
+        lambda: {
+            "instances": [
+                {"id": "mt5_01", "path": str(enabled_path), "enabled": True},
+            ],
+        },
+    )
+
+    with pytest.raises(MT5ResearchError, match="mt5_missing") as exc:
+        orchestrator_mod._pick_mt5_instance({"mt5_instance_id": "mt5_missing"})
+    assert "mt5_01" in str(exc.value)
 
 
 def test_select_top_for_wfa_skips_failed_tick() -> None:
@@ -600,9 +685,11 @@ def test_run_one_test_end_to_end_with_mocked_mt5(
     # --- 1) Set up a fake MT5 instance dir so _pick_mt5_instance is happy
     fake_instance = tmp_path / "fake_mt5"
     fake_instance.mkdir()
+    (fake_instance / "terminal64.exe").write_bytes(b"fake terminal")
     experts = fake_instance / "MQL5" / "Experts"
     experts.mkdir(parents=True)
     (experts / "FakeEA.ex5").write_bytes(b"fake")
+    _install_fake_baseline(monkeypatch)
     monkeypatch.setattr(
         orchestrator_mod, "_pick_mt5_instance", lambda config: (fake_instance, "mt5_01")
     )
@@ -774,9 +861,11 @@ def test_run_one_test_tick_real_direct_skips_tick_validation(
 
     fake_instance = tmp_path / "fake_mt5"
     fake_instance.mkdir()
+    (fake_instance / "terminal64.exe").write_bytes(b"fake terminal")
     experts = fake_instance / "MQL5" / "Experts"
     experts.mkdir(parents=True)
     (experts / "FakeEA.ex5").write_bytes(b"fake")
+    _install_fake_baseline(monkeypatch)
     monkeypatch.setattr(
         orchestrator_mod, "_pick_mt5_instance", lambda config: (fake_instance, "mt5_01")
     )
@@ -1431,6 +1520,11 @@ def test_effective_wfa_config_overrides_per_test_window() -> None:
 def _stub_orchestrator_basics(tmp_path: Path, monkeypatch) -> None:
     fake_instance = tmp_path / "fake_mt5"
     fake_instance.mkdir()
+    (fake_instance / "terminal64.exe").write_bytes(b"fake terminal")
+    experts = fake_instance / "MQL5" / "Experts"
+    experts.mkdir(parents=True)
+    (experts / "x.ex5").write_bytes(b"fake expert")
+    _install_fake_baseline(monkeypatch)
     monkeypatch.setattr(
         orchestrator_mod, "_pick_mt5_instance", lambda config: (fake_instance, "mt5_01")
     )
@@ -1440,6 +1534,46 @@ def _stub_orchestrator_basics(tmp_path: Path, monkeypatch) -> None:
         encoding="utf-8",
     )
     monkeypatch.setattr(orchestrator_mod, "_resolve_strategy_cfg_path", lambda ea: fake_yaml)
+
+
+def test_run_one_test_baseline_failure_stops_before_optimization(
+    tmp_tests_root: Path,
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    """A failed mandatory baseline must fail closed before OHLC optimization."""
+    from utils.exceptions import MT5ExecutionError
+
+    _stub_orchestrator_basics(tmp_path, monkeypatch)
+    ohlc_called = False
+
+    def _reject_baseline(*args, **kwargs):
+        raise MT5ExecutionError(
+            "baseline rejected: report does not prove 100% real-tick history"
+        )
+
+    def _unexpected_ohlc(*args, **kwargs):
+        nonlocal ohlc_called
+        ohlc_called = True
+        raise AssertionError("OHLC optimization must not run after baseline failure")
+
+    monkeypatch.setattr(orchestrator_mod, "run_baseline_phase", _reject_baseline)
+    monkeypatch.setattr(orchestrator_mod, "run_ohlc_phase", _unexpected_ohlc)
+
+    folder = ab_folder.new_test_folder(_minimal_config())
+    rc = orchestrator_mod.run_one_test(folder)
+
+    assert rc == 0
+    assert ohlc_called is False
+    status = ab_status.read_status(folder)
+    assert status["phase"] == "done"
+    assert status["outcome"] == "error"
+    manifest = json.loads(
+        (folder / "provenance.json").read_text(encoding="utf-8")
+    )
+    assert manifest["baseline"]["status"] == "failed"
+    assert manifest["execution"]["baseline_gate_passed"] is False
+    assert manifest["execution"]["execution_authorized"] is False
 
 
 def test_run_one_test_selection_failure_empty_ohlc_passes(
@@ -1593,6 +1727,11 @@ def test_runner_preflights_wfa_window_before_mt5(
     from autobacktests.models import OhlcResult, ScoredPass
 
     fake_instance = tmp_path / "fake_mt5"; fake_instance.mkdir()
+    (fake_instance / "terminal64.exe").write_bytes(b"fake terminal")
+    experts = fake_instance / "MQL5" / "Experts"
+    experts.mkdir(parents=True)
+    (experts / "x.ex5").write_bytes(b"fake expert")
+    _install_fake_baseline(monkeypatch)
     monkeypatch.setattr(
         orchestrator_mod, "_pick_mt5_instance", lambda config: (fake_instance, "mt5_01")
     )
@@ -1655,6 +1794,11 @@ def test_run_one_test_handles_cancel_between_phases(
     monkeypatch.setattr("autobacktests.orchestrator.run_ohlc_phase", _fake_ohlc_phase)
 
     fake_instance = tmp_path / "fake_mt5"; fake_instance.mkdir()
+    (fake_instance / "terminal64.exe").write_bytes(b"fake terminal")
+    experts = fake_instance / "MQL5" / "Experts"
+    experts.mkdir(parents=True)
+    (experts / "x.ex5").write_bytes(b"fake expert")
+    _install_fake_baseline(monkeypatch)
     monkeypatch.setattr(
         orchestrator_mod, "_pick_mt5_instance", lambda config: (fake_instance, "mt5_01")
     )

@@ -97,7 +97,7 @@ def new_test_folder(config: Mapping[str, Any]) -> Path:
     run_id = build_run_id(config["ea"], config["symbol"], config["timeframe"])
     folder = _next_unique(resolve_test_folder(run_id))
     folder.mkdir(parents=True)
-    for sub in ("ohlc", "tick", "wfa"):
+    for sub in ("baseline", "ohlc", "tick", "wfa"):
         (folder / sub).mkdir()
 
     full_config = dict(config)
@@ -106,7 +106,8 @@ def new_test_folder(config: Mapping[str, Any]) -> Path:
     full_config.setdefault("max_tick_candidates", 10)
     full_config.setdefault("max_wfa_candidates", 10)
     full_config.setdefault("min_tick_survivors", 1)
-    full_config.setdefault("fallback_if_empty", True)
+    full_config.setdefault("baseline_min_trades", 1)
+    full_config.setdefault("fallback_if_empty", False)
     full_config["run_id"] = folder.name
     full_config["created_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
 

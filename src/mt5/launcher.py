@@ -85,6 +85,7 @@ class MT5RunResult:
     started_at: str | None = None
     finished_at: str | None = None
     duration_seconds: float | None = None
+    timed_out: bool = False
     stdout: str = ""
     stderr: str = ""
     error_message: str | None = None
@@ -265,44 +266,6 @@ def _recover_report(
             candidates.append(instance.joinpath(*sub, f"{name}.xml"))
 
     found: Path | None = next((p for p in candidates if p.is_file()), None)
-
-    # Last-resort fallback: any *.htm[l] / *.xml under the instance,
-    # written in the last 5 minutes. Catches builds that pick yet another
-    # directory we haven't enumerated above.
-    if found is None:
-        import time as _t
-        cutoff = _t.time() - 300
-        search_dirs: list[Path] = [parent]
-        if instance is not None:
-            search_dirs.extend([
-                instance,                                          # root
-                instance / "MQL5" / "Profiles" / "Tester",
-                instance / "MQL5" / "Files",
-                instance / "Tester" / "cache" / "reports",
-                instance / "Tester" / "Reports",
-                instance / "Reports",
-            ])
-        recent: list[Path] = []
-        for d in search_dirs:
-            if not d.is_dir():
-                continue
-            for pat in ("*.html", "*.htm", "*.xml"):
-                recent.extend(
-                    p for p in d.glob(pat)
-                    if p.is_file() and p.stat().st_mtime >= cutoff
-                )
-        # Also catch the .html.xml weirdness.
-        if instance is not None and instance.is_dir():
-            recent.extend(
-                p for p in instance.glob("*.html.xml")
-                if p.is_file() and p.stat().st_mtime >= cutoff
-            )
-        if recent:
-            found = max(recent, key=lambda p: p.stat().st_mtime)
-            log.warning(
-                "report not at expected name; using most recent %s instead",
-                found,
-            )
 
     if found is None:
         log.warning(
@@ -550,6 +513,7 @@ def run_mt5_batch(
         started_at=started_at,
         finished_at=finished_at,
         duration_seconds=duration,
+        timed_out=timed_out,
         stdout=stdout,
         stderr=stderr,
         error_message=error,
@@ -594,9 +558,11 @@ def _instance_matches(info: dict, instance_path: Path | None) -> bool:
         inst_resolved = instance_path.resolve()
     except (OSError, ValueError):
         return False
-    # Windows is case-insensitive; lower() comparison is the simplest check
-    # that doesn't drag in os.path.samefile (which fails on missing exes).
-    return str(exe_resolved).lower().startswith(str(inst_resolved).lower())
+    try:
+        exe_resolved.relative_to(inst_resolved)
+    except ValueError:
+        return False
+    return True
 
 
 def is_mt5_process_running(mt5_instance_path: str | Path | None = None) -> bool:
