@@ -47,6 +47,7 @@ _TERMINAL_EXE_NAMES: tuple[str, ...] = ("terminal64.exe", "terminal.exe")
 _KILL_GRACE_SECONDS = 5
 _FORCE_KILL_GRACE_SECONDS = 2
 _POST_TIMEOUT_DRAIN_SECONDS = 10
+_POST_EXIT_RELAUNCH_GRACE_SECONDS = 30
 
 
 # region agent log
@@ -343,6 +344,38 @@ def _write_run_log(
     p.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def _wait_for_delayed_terminal(
+    instance: Path,
+    *,
+    exclude_pid: int | None,
+    deadline: float,
+    report_paths: Sequence[Path] = (),
+) -> psutil.Process | None:
+    """Wait briefly for MT5's updater/bootstrapper to relaunch the terminal.
+
+    Some MT5 builds return exit code 0 from the process started by the runner,
+    then create a second ``terminal64.exe`` several seconds later. The staged
+    config must remain available until that second process has consumed it.
+    """
+    grace_deadline = min(
+        deadline,
+        time.monotonic() + _POST_EXIT_RELAUNCH_GRACE_SECONDS,
+    )
+    while time.monotonic() < grace_deadline:
+        if any(path.is_file() for path in report_paths):
+            return None
+        for candidate in psutil.process_iter(["pid", "name", "exe"]):
+            try:
+                if candidate.pid == exclude_pid:
+                    continue
+                if _instance_matches(candidate.info, instance):
+                    return candidate
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                continue
+        time.sleep(0.1)
+    return None
+
+
 # --- Public API: run --------------------------------------------------------
 
 
@@ -419,6 +452,38 @@ def run_mt5_batch(
             stdout = _decode(out_b)
             stderr = _decode(err_b)
             return_code = proc.returncode
+            if (
+                return_code == 0
+                and original_report is not None
+                and not original_report.is_file()
+                and not fallback_report.is_file()
+            ):
+                deadline = t0 + float(timeout_seconds)
+                relaunched = _wait_for_delayed_terminal(
+                    instance,
+                    exclude_pid=getattr(proc, "pid", None),
+                    deadline=deadline,
+                    report_paths=(fallback_report, original_report),
+                )
+                if relaunched is not None:
+                    remaining = max(0.01, deadline - time.monotonic())
+                    log.warning(
+                        "MT5 relaunched after bootstrap exit; waiting for pid=%s "
+                        "(remaining timeout %.2fs)",
+                        relaunched.pid,
+                        remaining,
+                    )
+                    try:
+                        return_code = relaunched.wait(timeout=remaining)
+                    except psutil.TimeoutExpired:
+                        timed_out = True
+                        try:
+                            kill_mt5_process(mt5_instance_path=instance)
+                        except Exception:  # noqa: BLE001
+                            log.exception(
+                                "kill_mt5_process after delayed relaunch timeout failed"
+                            )
+                        error = f"timeout after {timeout_seconds}s"
         except subprocess.TimeoutExpired:
             timed_out = True
             opt_cache_rows: list[dict] = []

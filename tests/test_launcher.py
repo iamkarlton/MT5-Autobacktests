@@ -212,6 +212,68 @@ def test_successful_run(fake_instance: Path, fake_ini: Path, spy_spawn) -> None:
     assert fake_ini.is_file()
 
 
+def test_waits_for_delayed_terminal_before_cleaning_staged_config(
+    tmp_path: Path,
+    fake_instance: Path,
+    spy_spawn,
+    monkeypatch,
+) -> None:
+    report = tmp_path / "report.html"
+    ini = tmp_path / "delayed.ini"
+    ini.write_text(
+        f"[Tester]\nReport={report}\n",
+        encoding="utf-16",
+    )
+    captured = spy_spawn(FakePopen(returncode=0))
+    waited: dict[str, bool] = {}
+
+    class _DelayedTerminal:
+        pid = 12345
+
+        def wait(self, timeout=None):
+            staged_name = captured["cmd"][2][len("/config:"):]
+            staged_path = Path(captured["cwd"]) / staged_name
+            waited["staged_present"] = staged_path.is_file()
+            report.write_text("<html>done</html>", encoding="utf-8")
+            return 0
+
+    monkeypatch.setattr(
+        launcher,
+        "_wait_for_delayed_terminal",
+        lambda *args, **kwargs: _DelayedTerminal(),
+    )
+
+    result = run_mt5_batch(fake_instance, ini, timeout_seconds=10)
+
+    assert result.success is True
+    assert waited["staged_present"] is True
+    staged_name = captured["cmd"][2][len("/config:"):]
+    assert not (Path(captured["cwd"]) / staged_name).exists()
+
+
+def test_delayed_terminal_wait_stops_when_report_appears(
+    fake_instance: Path,
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    report = tmp_path / "report.html"
+    report.write_text("<html>done</html>", encoding="utf-8")
+
+    def _unexpected_process_scan(*args, **kwargs):
+        raise AssertionError("process scan must stop once the report exists")
+
+    monkeypatch.setattr(psutil, "process_iter", _unexpected_process_scan)
+
+    relaunched = launcher._wait_for_delayed_terminal(
+        fake_instance,
+        exclude_pid=9999,
+        deadline=float("inf"),
+        report_paths=(report,),
+    )
+
+    assert relaunched is None
+
+
 def test_command_handles_paths_with_spaces(tmp_path: Path, spy_spawn) -> None:
     inst = tmp_path / "MT5 with space"
     inst.mkdir()
